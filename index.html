@@ -903,6 +903,7 @@ body.noscroll{overflow:hidden}
 .fab .ic{width:24px;height:24px}
 .fab b{font-family:ui-monospace,monospace;letter-spacing:.02em}
 .fab:active{transform:scale(.97)}
+.sample-new{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:48px;margin:0 0 12px;border-radius:14px}
 /* Home */
 .upnext h3,.homegrid h3{margin:0 0 8px}
 .un{display:flex;align-items:center;gap:12px;padding:10px 12px;margin-top:8px;border:1px solid var(--outline);border-radius:12px;background:var(--card);cursor:pointer}
@@ -1026,6 +1027,68 @@ button:focus-visible,a:focus-visible,[role=button]:focus-visible,summary:focus-v
   .row.filters.taskfilters>.chips{flex:1 1 auto;min-width:0;width:auto;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
   .row.filters.taskfilters>select.ownsel{flex:none;width:auto!important;max-width:118px;margin:0}
 }
+/* phone: next RCPC hand-over bar (replaces the hidden #countPill) */
+.handbar{display:none}
+.handchip{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:8px 14px;border-radius:999px;border:1px solid var(--outline);background:var(--tonal);color:var(--on-tonal);font:inherit;font-size:14px;font-weight:600;text-align:left;cursor:pointer}
+.handchip span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.handchip .ic{width:20px;height:20px;flex:none}
+.handchip.bad{background:var(--red-soft);color:var(--red);border-color:color-mix(in srgb,var(--red) 35%,transparent)}
+@media (max-width:720px){ .handbar:not([hidden]){display:block;padding-top:10px} }
+/* phone: touch targets at least 44px */
+@media (max-width:720px){
+  .chip,.linkbtn,.seg2 button,.btn.compact,.btn.text{min-height:44px}
+}
+/* Home on phones: Team, Milestones and Activity fold away */
+details.fold>summary{min-height:44px}
+details.fold>summary h3{margin:0;flex:1}
+details.fold[open]>summary{margin-bottom:8px}
+.homefold{display:grid;gap:12px;margin-top:14px}
+/* in-app confirm sheet (replaces native confirm() for data loss) */
+.csheet{border:0;padding:0;margin:auto;width:min(440px,calc(100vw - 32px));border-radius:20px;background:var(--card);color:var(--ink);box-shadow:0 12px 40px rgba(0,0,0,.28)}
+.csheet::backdrop{background:rgba(16,25,15,.45)}
+.csheet .cs-in{padding:20px 20px 16px;display:flex;flex-direction:column;gap:8px}
+.csheet h2{margin:0;font-size:20px;line-height:1.25}
+.csheet p{margin:0;color:var(--muted);font-size:15px;line-height:1.45}
+.csheet .cs-act{display:flex;gap:10px;margin-top:12px}
+.csheet .cs-act .btn{flex:1;min-height:48px;border-radius:999px;font-size:15px}
+.csheet .btn.danger{background:var(--red);color:#fff}
+@media (prefers-color-scheme: dark){.csheet .btn.danger{color:#1a0d0b}}
+@media (max-width:720px){
+  .csheet{margin:auto 0 0;width:100%;max-width:none;border-radius:20px 20px 0 0;padding-bottom:env(safe-area-inset-bottom)}
+  .csheet[open]{animation:sheetUp .18s ease}
+  .csheet .cs-act{flex-direction:column-reverse}
+}
+/* Home: Research shortcuts and first-run card */
+.rgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.rtile{display:flex;align-items:center;gap:10px;min-height:56px;padding:10px 12px;border:1px solid var(--outline);border-radius:12px;background:var(--card);color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.rtile:hover{background:var(--hover)}
+.rtile .ic{width:24px;height:24px;flex:none;color:var(--brand)}
+.rtile span{min-width:0}
+.rtile b{display:block;font-size:14px;line-height:1.2}
+.rtile small{display:block;font-size:12px;color:var(--muted)}
+@media (max-width:820px){.rgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.howto{margin-bottom:14px;border:1px solid var(--outline);background:var(--soft)}
+.howto-hd{display:flex;align-items:center;gap:8px}
+.howto-hd h3{flex:1;margin:0}
+.howto-hd .iconbtn{width:44px;height:44px}
+.howto-steps{margin:8px 0 12px;padding-left:22px;display:grid;gap:8px}
+.howto-steps b{display:block}
+.howto-steps span{display:block;font-size:14px;color:var(--muted)}
+.howto .row{gap:10px;flex-wrap:wrap}
+.howto .btn{min-height:44px;border-radius:999px}
+/* toast Undo */
+#toast .toast-act{border:0;background:transparent;color:inherit;font:inherit;font-weight:800;text-transform:uppercase;letter-spacing:.04em;min-height:44px;padding:0 10px;margin:-12px 0;border-radius:8px;cursor:pointer;flex:none;text-decoration:underline;text-underline-offset:3px}
+#toast .toast-act:hover,#toast .toast-act:focus-visible{background:rgba(255,255,255,.18)}
+/* glossary sheet */
+.helpsheet{max-height:min(85vh,720px)}
+.helpsheet[open]{display:flex;flex-direction:column}
+.helpsheet .cs-in{flex:1;min-height:0}
+.helpsheet .gloss{overflow-y:auto;min-height:0;flex:1}
+.gloss{margin:4px 0 0;display:grid;gap:4px}
+.gloss dt{font-weight:800;margin-top:8px}
+.gloss dd{margin:0;color:var(--muted);font-size:15px;line-height:1.45}
+@keyframes sheetUp{from{transform:translateY(100%)}to{transform:none}}
+@media (prefers-reduced-motion:reduce){.csheet[open]{animation:none}}
 </style>
 </head>
 <body>
@@ -1078,6 +1141,7 @@ button:focus-visible,a:focus-visible,[role=button]:focus-visible,summary:focus-v
     <nav id="nav"></nav>
   </div>
 </header>
+<div id="handBar" class="wrap handbar" hidden><button type="button" id="handChip" class="handchip" data-action="gotoView" data-v="samples"></button></div>
 <div id="writeError" class="wrap" role="alert" hidden></div>
 
 <main><div class="wrap" id="app"><div class="loading"><div class="spinner"></div>Loading tracker…</div></div></main>
@@ -1089,6 +1153,31 @@ button:focus-visible,a:focus-visible,[role=button]:focus-visible,summary:focus-v
   <aside class="dpanel" role="dialog" aria-modal="true" aria-label="Menu"><div id="drawerBody"></div></aside>
 </div>
 <div id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
+<dialog id="confirmSheet" class="csheet" aria-labelledby="csTitle" aria-describedby="csBody">
+  <div class="cs-in">
+    <h2 id="csTitle"></h2>
+    <p id="csBody"></p>
+    <div class="cs-act">
+      <button type="button" class="btn ghost" id="csCancel">Cancel</button>
+      <button type="button" class="btn danger" id="csOk"></button>
+    </div>
+  </div>
+</dialog>
+<dialog id="helpSheet" class="csheet helpsheet" aria-labelledby="helpTitle">
+  <div class="cs-in">
+    <h2 id="helpTitle">Help &amp; glossary</h2>
+    <dl class="gloss">
+      <dt>Sample</dt><dd>One banana leaf, labeled with your initials and a number, such as FA-012. Its photos are named FA-012_01.jpg to FA-012_05.jpg.</dd>
+      <dt>5 views</dt><dd>Whole leaf, left side only, top lesions, right side only, and the back in different light.</dd>
+      <dt>DA RCPC</dt><dd>The DA Regional Crop Protection Center in Davao. RCPC confirms the disease; the app never diagnoses a leaf.</dd>
+      <dt>Hand-over</dt><dd>Bringing the collected samples to RCPC. It is due the day after collection, while the leaves are fresh.</dd>
+      <dt>Waiting / result</dt><dd>After hand-over a sample waits for RCPC. Enter the result on the sample when RCPC replies.</dd>
+      <dt>Panel</dt><dd>Revisions the thesis panel asked for (Complied, Not yet, or N/A) plus the NG &amp; Grade Processing checklist.</dd>
+      <dt>Saved on this phone</dt><dd>Changes and photos made without signal wait on the phone and sync to the tracker sheet and Drive when you are back online.</dd>
+    </dl>
+    <div class="cs-act"><button type="button" class="btn" data-action="helpClose">Close</button></div>
+  </div>
+</dialog>
 <div id="cam" class="cam" hidden>
   <div class="cam-sheet" role="dialog" aria-modal="true" aria-label="Sample photos"><div id="camBody"></div></div>
   <div id="camPreview" class="cam-preview" role="dialog" aria-modal="true" aria-label="Photo preview" hidden></div>
@@ -1456,12 +1545,73 @@ function hideToast() {
   const el = document.getElementById('toast');
   el.classList.remove('show', 'err');
 }
-function toast(msg, ms, err) {
+// In-app confirm for actions that lose data. Resolves true only when the red button is pressed;
+// Cancel, Esc and tapping the backdrop all resolve false.
+function askConfirm({ title, body = '', ok = 'Delete' }) {
+  const dlg = document.getElementById('confirmSheet');
+  if (!dlg || typeof dlg.showModal !== 'function') return Promise.resolve(confirm(title + (body ? '\n\n' + body : '')));
+  if (dlg.open) return Promise.resolve(false);
+  document.getElementById('csTitle').textContent = title;
+  document.getElementById('csBody').textContent = body;
+  document.getElementById('csBody').hidden = !body;
+  document.getElementById('csOk').textContent = ok;
+  const back = document.activeElement;
+  return new Promise(resolve => {
+    // Buttons close the sheet directly: the app's global submit handler would block a method=dialog form.
+    const backdrop = e => { if (e.target === dlg) dlg.close('cancel'); else if (e.target.closest('#csOk')) dlg.close('ok'); else if (e.target.closest('#csCancel')) dlg.close('cancel'); };
+    dlg.addEventListener('click', backdrop);
+    dlg.addEventListener('close', () => {
+      dlg.removeEventListener('click', backdrop);
+      if (back && back.isConnected && back.focus) back.focus();
+      resolve(dlg.returnValue === 'ok');
+    }, { once: true });
+    dlg.returnValue = 'cancel';
+    dlg.showModal();
+    document.getElementById('csCancel').focus();
+  });
+}
+// Reversible deletes: remove locally now, send the delete after a short Undo window.
+// Only one delete waits at a time; starting another, or leaving the app, sends the waiting one.
+const UNDO_MS = 6000, HOWTO_KEY = 'tt_howto_v1';
+function deleteWithUndo(message, removeLocal, restoreLocal, commit) {
+  flushPendingDelete();
+  removeLocal(); persist(); render();
+  const job = { restore: restoreLocal, commit };
+  job.timer = setTimeout(flushPendingDelete, UNDO_MS);
+  S.pendingDelete = job;
+  toast(message, UNDO_MS, false, { label: 'Undo', action: 'undoDelete' });
+}
+function flushPendingDelete() {
+  const job = S.pendingDelete;
+  if (!job) return;
+  S.pendingDelete = null; clearTimeout(job.timer); job.commit();
+}
+function undoDelete() {
+  const job = S.pendingDelete;
+  if (!job) return;
+  S.pendingDelete = null; clearTimeout(job.timer);
+  job.restore(); persist(); render();
+  toast('Restored', 1500);
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden) flushPendingDelete(); });
+window.addEventListener('pagehide', flushPendingDelete);
+function openHelp() {
+  const dlg = document.getElementById('helpSheet');
+  if (!dlg || dlg.open) return;
+  const back = document.activeElement;
+  const backdrop = e => { if (e.target === dlg) dlg.close(); };
+  dlg.addEventListener('click', backdrop);
+  dlg.addEventListener('close', () => { dlg.removeEventListener('click', backdrop); if (back && back.isConnected && back.focus) back.focus(); }, { once: true });
+  if (typeof dlg.showModal === 'function') dlg.showModal(); else dlg.setAttribute('open', '');
+  dlg.querySelector('[data-action="helpClose"]').focus();
+}
+function toast(msg, ms, err, action) {
   const el = document.getElementById('toast');
   msg = String(msg);
   const icon = err ? 'error' : /on this phone|when there's signal/i.test(msg) ? 'cloud_off'
     : /^(Saved|Copied|Added|Exported|Installed|Synced|Receipt saved|Deleted|Code sent|Hi )/.test(msg) ? 'check_circle' : '';
   el.innerHTML = (icon ? ic(icon) : '') + '<span class="toast-message">' + esc(msg) + '</span>' +
+    (action ? '<button class="toast-act" type="button" data-action="' + esc(action.action) + '">' + esc(action.label) + '</button>' : '') +
     '<button class="toast-close" type="button" data-action="toastClose" aria-label="Dismiss notification" title="Dismiss">' + ic('close') + '</button>';
   el.setAttribute('role', err ? 'alert' : 'status');
   el.className = 'show' + (err ? ' err' : '');
@@ -1481,7 +1631,7 @@ function load(quiet) {
   }).then(d => {
     // Fetch in the background, but keep the current data and DOM together while
     // an editor is open or a local write began during this request.
-    if (S.data && (isTyping() || writeSeq !== (S.localWriteSeq || 0))) {
+    if (S.data && (isTyping() || S.pendingDelete || writeSeq !== (S.localWriteSeq || 0))) {
       S.refreshPending = true;
       setOffline(false);
       return;
@@ -1832,6 +1982,16 @@ function render() {
   document.getElementById('countPill').innerHTML = 'RCPC hand-over · <b>' +
     (due ? (daysUntil(due) < 0 ? 'check dates' : dueLabel(due)) : 'no batch pending') + '</b>';
   document.getElementById('countPill').hidden = S.view === 'overview';
+  // Phones hide #countPill, so show the next hand-over as a slim tappable bar instead.
+  const handBar = document.getElementById('handBar'), handChip = document.getElementById('handChip');
+  handBar.hidden = !due || S.view === 'samples';
+  if (due) {
+    const leavesDue = d.samples.filter(x => x.date === plan && !x.submitted).length, late = daysUntil(due) < 0;
+    handChip.className = 'handchip' + (late || daysUntil(due) === 0 ? ' bad' : '');
+    handChip.innerHTML = ic('alarm') + '<span>' + (leavesDue ? 'Send ' + leavesDue + ' sample' + (leavesDue === 1 ? '' : 's') + ' to RCPC' : 'RCPC hand-over') +
+      ' · <b>' + (late ? 'check dates' : esc(dueLabel(due))) + '</b></span>' + ic('chevron_right', 'chev');
+    handChip.setAttribute('aria-label', handChip.textContent + '. Open Samples');
+  }
   const openTasks = allTasks().filter(t => t.tab === S.user && t.status !== 'Done').length;
   const openRev = d.revisions.filter(r => r.status === 'NC').length;
   document.getElementById('nav').innerHTML = VIEWS.map(([k, label]) =>
@@ -1891,6 +2051,7 @@ function renderDrawer() {
     MORE.map(([k, l, icon]) => '<button class="ditem-go' + (S.view === 'more' && S.more === k ? ' on' : '') + '" data-action="moreGo" data-v="' + k + '">' + ic(icon) + '<span>' + l + '</span>' +
       (k === 'consults' && openC ? '<span class="count">' + openC + '</span>' : '') + ic('chevron_right', 'chev') + '</button>').join('') +
     '<div class="dsec">App</div>' +
+    '<button class="ditem-go" data-action="help">' + ic('description') + '<span>Help &amp; glossary</span>' + ic('chevron_right', 'chev') + '</button>' +
     (installEvt && !isStandalone ? '<button class="ditem-go" data-action="install">' + ic('mobile_arrow_down') + '<span>Install the app</span></button>' : '') +
     (S.data.photoFolderUrl ? '<a class="ditem-go" href="' + esc(S.data.photoFolderUrl) + '" target="_blank" rel="noopener">' + ic('folder') + '<span>Sample photos in Drive</span>' + ic('open_in_new', 'chev') + '</a>' : '') +
     '<button class="ditem-go" data-action="logout">' + ic('logout') + '<span>Log out</span></button>' +
@@ -1904,7 +2065,6 @@ function renderFab() {
   if (IS_PHONE && !S.cam) {
     if (S.view === 'tasks' && !S.addTaskOpen) h = '<button class="fab" data-action="fabAdd" data-v="task" aria-label="Add task">' + ic('add') + '<span>Task</span></button>';
     if (S.view === 'supplies' && !S.addExpOpen) h = '<button class="fab" data-action="fabAdd" data-v="exp" aria-label="Add expense">' + ic('add') + '<span>Expense</span></button>';
-    if (S.view === 'samples') h = '<button class="fab big" data-action="newSample" aria-label="New sample ' + esc(nextLabel(S.user)) + '">' + ic('photo_camera') + '<span>New sample <b>' + esc(nextLabel(S.user)) + '</b></span></button>';
   }
   el.innerHTML = h;
 }
@@ -1941,8 +2101,8 @@ function vOverview() {
   const next = [];
   const myDue = dueLeaves().filter(x => ownerOf(x.id) === me);
   if (myDue.length) next.push({ w: myDue.some(x => freshness(x).st === 'today') ? 0 : 1, icon: 'alarm', bad: myDue.some(x => freshness(x).st === 'today'),
-    t: myDue.length + ' of your leaves need RCPC hand-over',
-    sub: 'Open Samples for the labels and due date', act: 'data-action="gotoView" data-v="samples"' });
+    t: myDue.length + ' of your samples need RCPC hand-over',
+    sub: myDue.slice(0, 3).map(x => x.id).join(', ') + (myDue.length > 3 ? ' +' + (myDue.length - 3) + ' more' : '') + ' · due ' + fmt(freshness(myDue[0]).due), act: 'data-action="gotoView" data-v="samples"' });
   const photosToFinish = samplesOf(me).filter(x => !x.submitted && takenSet(x).size < MIN_ANGLES && freshness(x).st !== 'unrecorded');
   if (photosToFinish.length) next.push({ w: 2, icon: 'photo_camera',
     t: photosToFinish.length === 1 ? 'Finish photos for ' + photosToFinish[0].id : 'Finish photos for ' + photosToFinish.length + ' samples',
@@ -1972,33 +2132,62 @@ function vOverview() {
   const supItems = d.supplies.filter(s => s.item), bought = supItems.filter(s => s.bought).length;
   const ms = [
     ['Panel revisions complied', revDone, revApplic.length, 'var(--brand)'],
-    ['Leaves sent to RCPC', submitted, Math.max(collected, 1), 'var(--leaf)', submitted + ' of ' + collected + ' collected'],
+    ['Samples sent to RCPC', submitted, Math.max(collected, 1), 'var(--leaf)', submitted + ' of ' + collected + ' collected'],
     ['RCPC results back', validated, Math.max(submitted, 1), 'var(--leaf)', validated + ' of ' + submitted + ' sent'],
     ['Expenses paid', bought, supItems.length, 'var(--leaf)'],
   ].map(x => '<div class="ms"><div><b style="text-align:left;display:block">' + x[0] + '</b><span class="small muted">' + (x[4] || x[1] + ' of ' + x[2]) + '</span></div>' +
     '<div class="bar" style="--c:' + x[3] + '"><i style="width:' + pct(x[1], x[2]) + '%"></i></div><b>' + pct(x[1], x[2]) + '%</b></div>').join('');
 
   const lg = leafProgress(), dd = settings().defenseDate, dn = daysUntil(dd);
+  const openC = recs('consults').filter(c => c.status !== 'Done').length;
   const left = (date, k, past) => date ? (k > 1 ? k + ' days' : k === 1 ? 'Tomorrow' : k === 0 ? 'Today' : past) : 'Set date';
-  return rcpcAlert() + rcpcRecordAlert() + installCard() +
-    '<div class="stats s4">' +
+  const phone = isPhoneLayout();
+  const research = '<div class="card research section"><h3>Research</h3><div class="rgrid">' + [
+      ['training', 'Training runs', 'table_chart', recs('training').length + ' logged'],
+      ['sources', 'Dataset sources', 'dataset', recs('sources').length + ' saved'],
+      ['consults', 'Consultations', 'school', openC ? openC + ' open' : 'None open'],
+      ['defense', 'Final defense', 'event', dd ? left(dd, dn, 'Done') : 'Set date'],
+    ].map(([k, l, icon, sub]) => '<button type="button" class="rtile" data-action="moreGo" data-v="' + k + '">' + ic(icon) +
+      '<span><b>' + l + '</b><small>' + esc(sub) + '</small></span></button>').join('') + '</div></div>';
+  const howto = store.get(HOWTO_KEY) ? '' :
+    '<section class="card howto" aria-labelledby="howtoTitle"><div class="howto-hd"><h3 id="howtoTitle">How this works</h3>' +
+      '<button type="button" class="iconbtn" data-action="howtoDone" aria-label="Dismiss How this works">' + ic('close') + '</button></div>' +
+      '<ol class="howto-steps">' +
+        '<li><b>Photograph each leaf from 5 views.</b><span>In Samples, tap New sample. The app names every photo for you.</span></li>' +
+        '<li><b>Hand the batch to DA RCPC the next day.</b><span>The reminder at the top shows when it is due.</span></li>' +
+        '<li><b>Enter the RCPC result.</b><span>When RCPC replies, pick the result on the sample under Waiting.</span></li>' +
+      '</ol><div class="row"><button type="button" class="btn" data-action="howtoDone">Got it</button>' +
+      '<button type="button" class="btn ghost" data-action="help">Glossary</button></div></section>';
+  const fold = (key, title, body) => '<details class="card fold" data-fold="' + key + '"' + (S.open['home_' + key] ? ' open' : '') + '>' +
+    '<summary><h3>' + title + '</h3></summary>' + body + '</details>';
+  return rcpcAlert() + rcpcRecordAlert() + installCard() + howto + (phone ? upnext : '') +
+    '<div class="stats s4' + (phone ? ' section' : '') + '">' +
     '<div class="stat tap" data-action="gotoView" data-v="tasks" role="button" tabindex="0"><div class="k">My tasks</div><div class="v">' + pct(done, myTasks.length) + '%</div><div class="small muted">' + done + ' of ' + myTasks.length + ' done</div>' +
       (overdue ? '<div class="small" style="color:var(--red);font-weight:700">' + overdue + ' overdue</div>' : '') + '</div>' +
     '<div class="stat tap" data-action="gotoView" data-v="revisions" role="button" tabindex="0"><div class="k">Panel</div><div class="v">' + revDone + '<span class="muted" style="font-size:16px"> / ' + revApplic.length + '</span></div><div class="small muted">complied</div></div>' +
-    '<div class="stat tap" data-action="gotoView" data-v="samples" role="button" tabindex="0"><div class="k">Leaves</div><div class="v">' + lg.done +
+    '<div class="stat tap" data-action="gotoView" data-v="samples" role="button" tabindex="0"><div class="k">Samples</div><div class="v">' + lg.done +
       (lg.goal ? '<span class="muted" style="font-size:16px"> / ' + lg.goal + '</span>' : '') + '</div><div class="small muted">photographed</div></div>' +
     '<div class="stat hot dl"><div class="k">Dates</div>' +
       '<div class="dlrow"><div><b>' + (handoverDue ? esc(fmt(handoverDue).replace(/^\w+, /, '')) : 'No batch pending') + '</b><span>Next RCPC hand-over</span></div>' +
         '<button class="linkbtn" data-action="gotoView" data-v="samples">Samples</button></div>' +
       '<label class="dlrow"><div><b>' + left(dd, dn, 'Done') + '</b><span>to final defense</span></div>' +
         '<input type="date" data-change="setting" data-field="defenseDate" value="' + esc(dd || '') + '" aria-label="Final defense date"></label>' +
-    '</div></div>' +
+    '</div></div>' + research +
+    (phone ? '<div class="homefold">' + fold('team', 'Team', '<div class="team">' + team + '</div>') +
+      fold('ms', 'Milestones', ms) + fold('act', 'Recent activity', activityHtml()) + '</div>' :
     '<div class="section grid g2 homegrid">' + upnext +
       '<div class="card"><h3>Team</h3><div class="team">' + team + '</div></div></div>' +
     '<div class="section grid g2 homegrid">' +
       '<div class="card"><h3>Milestones</h3>' + ms + '</div>' +
-      '<div class="card"><h3>Recent activity</h3>' + activityHtml() + '</div></div>';
+      '<div class="card"><h3>Recent activity</h3>' + activityHtml() + '</div></div>');
 }
+
+// Phone-width layout check used by views that reorder content (CSS alone can't move Up next).
+const PHONE_MQ = window.matchMedia ? matchMedia('(max-width:720px)') : null;
+const isPhoneLayout = () => !!(PHONE_MQ && PHONE_MQ.matches);
+if (PHONE_MQ && PHONE_MQ.addEventListener) PHONE_MQ.addEventListener('change', () => { if (S.data && S.view === 'overview') render(); });
+// Remember which Home sections were unfolded across re-renders.
+document.addEventListener('toggle', e => { const k = e.target.dataset && e.target.dataset.fold; if (k) S.open['home_' + k] = e.target.open; }, true);
 
 function activityHtml() {
   const all = S.data.activity || [], list = all.slice(0, S.actAll ? 20 : 4);
@@ -2255,8 +2444,9 @@ function rcpcAlert(onSamples) {
   const due = dueLeaves();
   if (!due.length) return '';
   const today = due.filter(x => freshness(x).st === 'today').length;
-  return '<div class="alertcard" ' + (onSamples ? 'data-action="openSheet"' : 'data-action="gotoView" data-v="samples"') + ' role="button" tabindex="0">' + ic('notification_important') + '<div><b>' + due.length + ' lea' + (due.length === 1 ? 'f' : 'ves') + ' must reach DA RCPC ' +
-    (today ? 'today' : 'by ' + esc(dueLabel(freshness(due[0]).due))) + '</b><div class="small">Record the hand-over date when RCPC receives them.</div></div><span class="go">' + (onSamples ? 'List ' + ic('arrow_forward') + '' : 'Send ' + ic('arrow_forward') + '') + '</span></div>';
+  const labels = due.slice(0, 3).map(x => x.id).join(', ') + (due.length > 3 ? ' +' + (due.length - 3) + ' more' : '');
+  return '<div class="alertcard" ' + (onSamples ? 'data-action="openSheet"' : 'data-action="gotoView" data-v="samples"') + ' role="button" tabindex="0">' + ic('notification_important') + '<div><b>' + due.length + ' sample' + (due.length === 1 ? '' : 's') + ' must reach DA RCPC ' +
+    (today ? 'today' : 'by ' + esc(dueLabel(freshness(due[0]).due))) + '</b><div class="small">' + esc(labels) + ' · due ' + esc(fmt(freshness(due[0]).due)) + '. Record the hand-over date when RCPC receives them.</div></div><span class="go">' + (onSamples ? 'List ' + ic('arrow_forward') + '' : 'Send ' + ic('arrow_forward') + '') + '</span></div>';
 }
 function rcpcRecordAlert() {
   const missing = S.data.samples.filter(x => freshness(x).st === 'unrecorded').length;
@@ -2368,14 +2558,14 @@ function scheduleRcpcTask() {
   const t = rcpcSubmissionTask(), plan = collectionPlanDate(), due = plan ? addDays(plan, 1) : '';
   if (!t) return;
   if (!due) {
-    if (t.status !== 'Done' && t.due) save('updateTask', ['Fe Anne', t.row, 'due', ''], () => { t.due = ''; });
+    if (t.status !== 'Done' && t.due) save('updateTask', ['Fe Anne', t.row, 'due', '', t.id], () => { t.due = ''; });
     return;
   }
   const reopen = t.status === 'Done';
   const updateStatus = () => {
-    if (reopen) save('updateTask', ['Fe Anne', t.row, 'status', 'Not Started'], () => { t.status = 'Not Started'; t.completed = ''; t.doneBy = ''; });
+    if (reopen) save('updateTask', ['Fe Anne', t.row, 'status', 'Not Started', t.id], () => { t.status = 'Not Started'; t.completed = ''; t.doneBy = ''; });
   };
-  if (t.due !== due) save('updateTask', ['Fe Anne', t.row, 'due', due], () => { t.due = due; }).then(result => { if (result !== SAVE_FAILED) updateStatus(); });
+  if (t.due !== due) save('updateTask', ['Fe Anne', t.row, 'due', due, t.id], () => { t.due = due; }).then(result => { if (result !== SAVE_FAILED) updateStatus(); });
   else updateStatus();
 }
 function submitRcpcBatch(ids, date, finishTask) {
@@ -2387,7 +2577,7 @@ function submitRcpcBatch(ids, date, finishTask) {
   const task = finishTask ? rcpcSubmissionTask() : null;
   save('submitSamples', [ids, date], () => { ids.forEach(id => { const x = sampleById(id); if (x) x.submitted = date; }); }).then(result => {
     if (result === SAVE_FAILED) return;
-    if (task) save('updateTask', ['Fe Anne', task.row, 'status', 'Done'], () => { task.status = 'Done'; task.completed = date; task.doneBy = S.user; }).then(status => { if (status !== SAVE_FAILED) setCollectionPlanDate(''); });
+    if (task) save('updateTask', ['Fe Anne', task.row, 'status', 'Done', task.id], () => { task.status = 'Done'; task.completed = date; task.doneBy = S.user; }).then(status => { if (status !== SAVE_FAILED) setCollectionPlanDate(''); });
   });
 }
 const TODO_STAGES = ['send', 'bag', 'photos'];
@@ -2468,10 +2658,11 @@ function vSamples() {
   const whoSel = '<select class="ownsel" data-change="smpWho" aria-label="Whose samples">' + (me === 'Fe Anne' ? ['All', me, ...TEAM.map(t => t.tab).filter(t => t !== me)] : [me, ...TEAM.map(t => t.tab).filter(t => t !== me), 'All']).map(t =>
     '<option value="' + esc(t) + '"' + (who === t ? ' selected' : '') + '>' + esc(t === me ? 'Mine' : t === 'All' ? 'Everyone' : t) + '</option>').join('') + '</select>';
   const head = '<div class="ptitle"><h2>Samples</h2>' + whoSel + '</div>' +
+    (IS_PHONE ? '<button class="btn sample-new" data-action="newSample">' + ic('photo_camera') + ' New sample <b>' + esc(nextLabel(S.user)) + '</b></button>' : '') +
     '<div class="card smpsum"><div class="ss">' +
       '<div><b>' + today + '</b><span>photographed today</span></div>' +
       '<div class="' + (pool.some(x => freshness(x).st === 'today') ? 'bad' : '') + '"><b>' + pool.filter(x => ['today', 'tomorrow'].indexOf(freshness(x).st) > -1).length + '</b><span>to send</span></div>' +
-      '<div><b>' + lp.done + (lp.goal ? '<small>/' + lp.goal + '</small>' : '') + '</b><span>team leaves</span></div></div>' +
+      '<div><b>' + lp.done + (lp.goal ? '<small>/' + lp.goal + '</small>' : '') + '</b><span>team samples</span></div></div>' +
       (lp.goal ? '<div class="bar"><i style="width:' + lp.p + '%"></i></div>' : '') +
       '<div class="upload-panel" aria-label="Photo upload status"><div class="upload-stats">' +
         '<div class="upload-stat">' + ic('check_circle') + '<div><b>' + confirmed + '</b><small>Confirmed in Drive</small></div></div>' +
@@ -2503,7 +2694,7 @@ function vSamples() {
       return '<div class="sgroup' + (urgent ? ' bad' : '') + '"><b>' + STAGES[st] + '</b><span class="cnt">' + xs.length + '</span>' +
         (st === 'send' ? '<p>Bring each leaf the day after you collect it, or RCPC can\'t use it.</p>' : st === 'bag' ? '<p>Follow RCPC-approved packaging. Use wet cotton only if RCPC specifically requires it; label each sample.</p>' : '') +
         '</div>' + grid(xs);
-    }).join('') || '<div class="empty">' + ic('check_circle') + ' Nothing to do. ' + (IS_PHONE ? 'At the farm, tap <b>New sample</b> for each leaf.' : 'New leaves appear here when the team adds them.') + '</div>';
+    }).join('') || '<div class="empty">' + ic('check_circle') + ' Nothing to do. ' + (IS_PHONE ? 'At the farm, tap <b>New sample</b> for each leaf.' : 'New samples appear here when the team adds them.') + '</div>';
   } else {
     const xs = stage === 'all' ? pool : by(stage);
     list = (stage === 'waiting' && xs.length ? '<p class="small muted" style="margin:0 0 8px">Enter the disease RCPC reports for each leaf.</p>' : '') +
@@ -2521,7 +2712,7 @@ function vSamples() {
 
 function paperCard() {
   const p = paperNumbers(), d = S.data, st = settings();
-  const goal = '<label class="fl goalrow">Team goal (leaves)<input type="number" min="0" inputmode="numeric" placeholder="e.g. 30" value="' + esc(st.leafGoal || '') + '" data-change="setting" data-field="leafGoal"></label>';
+  const goal = '<label class="fl goalrow">Team goal (samples)<input type="number" min="0" inputmode="numeric" placeholder="e.g. 30" value="' + esc(st.leafGoal || '') + '" data-change="setting" data-field="leafGoal"></label>';
   if (!p.n) return '<details class="card" data-action="paperToggle"' + (S.paperOpen ? ' open' : '') + '><summary>' + ic('description') + ' Paper numbers · <span class="muted" style="font-weight:600">after RCPC results</span></summary>' +
     '<p class="small muted">The paragraph and class counts for Chapter 3 appear here once RCPC results are entered.</p>' + goal + '</details>';
   const rows = p.per.map(r => '<tr><td>' + esc(r.c) + '</td><td style="text-align:right">' + r.n + '</td><td style="text-align:right">' + r.img + '</td></tr>').join('');
@@ -3838,13 +4029,17 @@ function vLinks() {
 /* =========================================================
    Events
    ========================================================= */
-document.addEventListener('click', e => {
+document.addEventListener('click', async e => {
   const el = e.target.closest('button[data-view],[data-action]');
   if (!el) return;
   if (el.dataset.view) { S.view = el.dataset.view; S.addTaskOpen = S.addExpOpen = false; render(); window.scrollTo(0, 0); return; }
   const a = el.dataset.action, v = el.dataset.v;
   if (a === 'retryLoad') { initialLoadRetries = 0; load(false); return; }
   if (a === 'toastClose') { hideToast(); return; }
+  if (a === 'undoDelete') { undoDelete(); return; }
+  if (a === 'howtoDone') { store.set(HOWTO_KEY, '1'); render(); return; }
+  if (a === 'help') { if (S.drawer) openDrawer(false); openHelp(); return; }
+  if (a === 'helpClose') { const h = document.getElementById('helpSheet'); if (h.open) h.close(); return; }
   if (a === 'retryWrite') {
     const pending = outbox();
     if (pending.length) {
@@ -3855,7 +4050,9 @@ document.addEventListener('click', e => {
     return;
   }
   if (a === 'discardWrite') {
-    if (flushing || !outbox().length || !confirm('Discard this unsynced change from this phone? It will not reach the tracker sheet.')) return;
+    if (flushing || !outbox().length) return;
+    if (!await askConfirm({ title: 'Discard this change?', body: 'It hasn\'t reached the tracker sheet yet and can\'t be recovered.', ok: 'Discard' })) return;
+    if (flushing || !outbox().length) return;
     const pending = outbox(), job = pending.shift();
     try { setOutbox(pending); }
     catch (e) { toast('Phone storage is unavailable. Free space and try again.', 5000, true); return; }
@@ -3927,7 +4124,7 @@ document.addEventListener('click', e => {
     const id = el.dataset.id, angle = +el.dataset.angle, x = sampleById(id);
     if (!x || ownerOf(id) !== S.user || angleState(x, angle) !== 'done') return;
     const key = id + '_' + angle, name = fname(id, angle);
-    if (!confirm('Delete ' + name + ' from this sample and Drive?\n\nIt goes to Drive trash. The named copy on this Android phone will also be removed if available.')) return;
+    if (!await askConfirm({ title: 'Delete ' + name + '?', body: 'It moves to Drive trash, and the named copy on this phone is removed if it is still there.', ok: 'Delete photo' })) return;
     save('deletePhoto', [id, angle], () => {
       x.angles = (x.angles || []).filter(a => a !== angle);
       x.photos = x.angles.length;
@@ -3952,7 +4149,7 @@ document.addEventListener('click', e => {
     if (!x) return;
     if (Object.keys(S.uploading).concat(Object.keys(S.waiting), Object.keys(S.preparing)).some(k => k.indexOf(id + '_') === 0)) { toast('Wait a moment: ' + id + '\'s photos are still saving.', 3000, true); return; }
     const n = takenSet(x).size;
-    if (!confirm('Delete ' + id + (n ? ' and its ' + n + ' photo' + (n > 1 ? 's' : '') : '') + '?\n\nPhotos go to the Drive trash. The label ' + id + ' will be used again for your next new sample.')) return;
+    if (!await askConfirm({ title: 'Delete ' + id + '?', body: (n ? 'This removes ' + n + ' photo' + (n > 1 ? 's' : '') + ' (moved to Drive trash). ' : '') + 'The label ' + id + ' will be reused for your next new sample.', ok: 'Delete sample' })) return;
     deletingSamples.add(id);
     const stops = nativeUploadAvailable()
       ? Array.from({ length: Math.max(5, S.serverPhotoLimit || 0) }, (_, i) =>
@@ -3975,8 +4172,12 @@ document.addEventListener('click', e => {
   else if (a === 'addRec') { S.addRec = S.addRec === v ? null : v; render(); if (S.addRec) { const i = document.querySelector('form.recform input:not([type=date]),form.recform textarea'); if (i) i.focus(); } }
   else if (a === 'recDel') {
     const kind = el.dataset.kind, row = +el.dataset.row, r = recs(kind).find(x => x.row === row);
-    if (!r || !confirm('Delete "' + (r.item || r.topic || r.name || [r.model, r.run].filter(Boolean).join(' · ') || 'this') + '"?')) return;
-    save('deleteRecord', [kind, row], () => { S.data.records[kind] = recs(kind).filter(x => x !== r); });
+    if (!r) return;
+    const idx = recs(kind).indexOf(r), name = r.item || r.topic || r.name || [r.model, r.run].filter(Boolean).join(' · ') || 'entry';
+    deleteWithUndo('Deleted "' + name + '"',
+      () => { S.data.records[kind] = recs(kind).filter(x => x !== r); },
+      () => { const list = recs(kind).slice(); if (!list.includes(r)) list.splice(Math.min(idx, list.length), 0, r); S.data.records[kind] = list; },
+      () => save('deleteRecord', [kind, row], () => { S.data.records[kind] = recs(kind).filter(x => x.row !== row); }));
   }
   else if (a === 'recSet') {
     const kind = el.dataset.kind, row = +el.dataset.row, field = el.dataset.field;
@@ -4074,7 +4275,7 @@ document.addEventListener('click', e => {
     const date = (document.getElementById('reschedDate') || {}).value;
     if (!date) return toast('Pick a date first', 2000, true);
     const items = allTasks().filter(t => (S.member === 'All' || t.tab === S.member) && !t.tempId && dueState(t) === 'overdue');
-    save('rescheduleTasks', [items.map(t => ({ tab: t.tab, row: t.row })), date], () => {
+    save('rescheduleTasks', [items.map(t => ({ tab: t.tab, row: t.row, id: t.id })), date], () => {
       items.forEach(t => { const x = member(t.tab).tasks.find(y => y.row === t.row); if (x) x.due = date; });
     }).then(result => { if (result !== SAVE_FAILED) toast('Moved ' + items.length + ' task(s) to ' + fmt(date), 2200); });
   }
@@ -4090,14 +4291,18 @@ document.addEventListener('click', e => {
     lines[line] = lines[line].replace(/^\[([ xX])\]/, (_, state) => state.toLowerCase() === 'x' ? '[ ]' : '[x]');
     const notes = lines.join('\n');
     S.open['agenda_' + tab + '_' + row] = true;
-    save('updateTask', [tab, row, 'notes', notes], () => { t.notes = notes; });
+    save('updateTask', [tab, row, 'notes', notes, t.id], () => { t.notes = notes; });
   }
   else if (a === 'editTask') { const k = el.dataset.tab + '_' + el.dataset.row; S.editTask = S.editTask === k ? null : k; renderTaskList(); }
   else if (a === 'delTask') {
     const tab = el.dataset.tab, row = +el.dataset.row, t = member(tab).tasks.find(x => x.row === row);
-    if (!confirm('Delete task ' + t.id + ' "' + t.task + '"?')) return;
+    if (!t) return;
+    const idx = member(tab).tasks.indexOf(t);
     S.editTask = null;
-    save('deleteTask', [tab, row], () => { const m = member(tab); m.tasks = m.tasks.filter(x => x.row !== row); });
+    deleteWithUndo('Deleted task ' + t.id,
+      () => { const m = member(tab); m.tasks = m.tasks.filter(x => x !== t); },
+      () => { const m = member(tab); if (m && !m.tasks.includes(t)) m.tasks.splice(Math.min(idx, m.tasks.length), 0, t); },
+      () => save('deleteTask', [tab, row, t.id], () => { const m = member(tab); if (m) m.tasks = m.tasks.filter(x => x.row !== row); }));
   }
   else if (a === 'receipt') { takeReceipt(+el.dataset.row); }
   else if (a === 'receiptGallery') { takeReceipt(+el.dataset.row, true); }
@@ -4127,7 +4332,7 @@ document.addEventListener('click', e => {
     if (S.preparing[rk] || S.uploading[rk] || S.waiting[rk]) {
       toast('Wait until the receipt finishes saving before deleting this expense.', 3500, true); return;
     }
-    if (!confirm('Delete "' + x.item + '" from expenses?')) return;
+    if (!await askConfirm({ title: 'Delete "' + x.item + '"?', body: 'It is removed from the Expenses sheet for everyone.', ok: 'Delete expense' })) return;
     deletingSupplies.add(row);
     const stop = nativeUploadAvailable() ? window.ThesisBackgroundUpload.cancel(rk) : Promise.resolve();
     stop.then(() => save('deleteSupply', [row, x.item], () => {
@@ -4167,12 +4372,13 @@ document.addEventListener('change', e => {
   if (k === 'task') {
     const tab = el.dataset.tab;
     const task = member(tab).tasks.find(x => x.row === row);
+    if (!task) { render(); return; }
     if (field === 'status' && val === 'Done' && tab === 'Fe Anne' && task && (task.id === 'F-11' || /^Submit fresh, labeled samples to DA RCPC/i.test(task.task))) {
       submitRcpcBatch(rcpcSubmissionBatch(localDay()).map(x => x.id), localDay(), true);
       render();
       return;
     }
-    save('updateTask', [tab, row, field, val], () => {
+    save('updateTask', [tab, row, field, val, task.id], () => {
       const t = member(tab).tasks.find(x => x.row === row);
       t[field] = val;
       if (field === 'status') { t.completed = val === 'Done' ? localDay() : ''; t.doneBy = val === 'Done' ? (t.doneBy || S.user) : ''; }

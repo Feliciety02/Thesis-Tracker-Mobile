@@ -81,6 +81,8 @@ try {
         submitted: '', validated: '', notes: '' }));
       S.sampleFilter = null; S.view = 'samples'; render();
     });
+    assert.equal(await page.locator('.sample-new[data-action="newSample"]').count(), 1);
+    assert.equal(await page.locator('#fab button').count(), 0, 'sample actions do not cover hand-over controls');
     assert.equal(await page.locator('[data-change="smpWho"]').inputValue(), 'All');
     assert.equal(await page.locator('.smp').count(), 3);
     assert.equal(await page.getByText('Before the farm').count(), 0);

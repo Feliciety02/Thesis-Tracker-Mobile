@@ -35,7 +35,7 @@ const testScript = `<script>
     await wait();
     expense = S.data.supplies.find(x => x.row === expense.row);
     if (!expense || expense.item !== 'Browser smoke edited') throw new Error('Edit expense failed');
-    window.confirm = () => true;
+    window.askConfirm = async () => true;
     S.open['exp_' + expense.row] = true; render();
     card = document.querySelector('[data-expense-edit="' + expense.row + '"]');
     card.querySelector('[data-action="delSupply"]').click();
