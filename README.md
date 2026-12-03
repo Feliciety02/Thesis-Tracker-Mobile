@@ -87,6 +87,8 @@ The APK contains the current Android interface and background uploader. The uplo
 
 For each future Android release, run `npm test` and `npm run test:touch` (the touch test uses Microsoft Edge on Windows), set the new version in `package.json` and `android/app/build.gradle`, save the signed APK and checksum under `docs/releases/<version>/`, then run `npm run release:default`. This verifies the release checksum and copies both the versioned APK and the default APK into the project root.
 
+The [next-release checks](docs/next-release-check.md) cover task ID safety, account security, and the new phone layout. The signed 1.0.30 APK does not include those changes.
+
 ### Android photo upload release check
 
 Use a test account and test samples on a physical Android phone.
@@ -177,12 +179,12 @@ The signed team APK uses a different certificate from the older debug test APK. 
 Only the team's six emails (two per member, listed in `accounts` in `ThesisTracker.gs`) can sign in.
 
 - **First time:** type your email → a 6-digit code is emailed to you → type the code and choose a password (8+ characters). Each email has its own password.
-- **After that:** you stay signed in on that phone until you tap your avatar → **Log out**.
+- **After that:** the next Apps Script deployment will make sessions last up to 30 days on that phone. You can sign out sooner from your avatar → **Log out**. Pending offline changes remain on the phone if you need to sign in again.
 - **Slow sign-in:** if the request times out or the connection drops, the app says the password was not rejected. Check the connection and try again with the same password. A genuine wrong password is shown separately.
 - **Forgot password?** Tap it on the sign-in screen to get a new code.
 - **Locked out / lost access:** in the sheet, **Thesis Tracker → Reset someone's app password** signs that email out everywhere so they can set a new password.
 - To add or change emails, edit `accounts` in `CFG` at the top of `ThesisTracker.gs`, then deploy a new version.
-- Passwords are stored only as salted hashes in the script's properties, never in the sheet. 5 wrong tries locks that email for 10 minutes.
+- After the next Apps Script deployment, new passwords will be stored as salted PBKDF2 hashes in the script's properties, never in the sheet. Existing password hashes upgrade when members next sign in. Five wrong tries lock that email for 10 minutes.
 
 ## Samples, labels and photos
 - Tap **New sample** on the Samples page (phone only). The app gives the next label automatically: **FA-###** (Fe Anne), **RJ-###** (Rho), **CP-###** (Cha). It works offline too.
