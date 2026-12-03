@@ -333,13 +333,19 @@ function getData() {
 }
 
 /* ---------- write ---------- */
-function updateTask(tab, row, field, value) {
+function requireTaskId_(sh, row, expectedId) {
+  if (!expectedId) throw new Error('This task change is from an older app version. Refresh the app and try again.');
+  const actual = String(sh.getRange(row, 1).getValue() || '');
+  if (!actual || !sh.getRange(row, 2).getValue()) throw new Error('That task no longer exists');
+  if (actual !== String(expectedId)) throw new Error('That task was replaced. Refresh the app before editing it.');
+}
+function updateTask(tab, row, field, value, expectedId) {
   return withLock_(() => {
     const sh = memberSheet_(tab);
     row = Number(row);
     if (row < 4) throw new Error('Bad row');
+    requireTaskId_(sh, row, expectedId);
     const taskName = String(sh.getRange(row, 2).getValue() || '');
-    if (!taskName) throw new Error('That task no longer exists');
     const col = { task: 2, category: 3, priority: 4, status: 5, due: 6, notes: 8, doneBy: 10 }[field];
     if (!col) throw new Error('Field not editable: ' + field);
     if (field === 'status' && value === 'Done' && tab === 'Fe Anne' && (sh.getRange(row, 1).getValue() === 'F-11' || /^Submit fresh, labeled samples to DA RCPC/i.test(taskName))) {
@@ -384,20 +390,24 @@ function addTask(tab, t, requestId) {
       if (row < 0 && !r[1]) row = i + 4;
     });
     if (row < 0) throw new Error('This tab is full (' + CFG.maxRows + ' tasks).');
-    const id = tab.charAt(0).toUpperCase() + '-' + ('0' + (max + 1)).slice(-2);
+    // Keep IDs increasing even when the highest numbered task was deleted and its row is reused.
+    const props = PropertiesService.getScriptProperties(), seqKey = 'TASK_SEQ_' + tab;
+    const next = Math.max(max, Number(props.getProperty(seqKey)) || 0) + 1;
+    const id = tab.charAt(0).toUpperCase() + '-' + String(next).padStart(2, '0');
     sh.getRange(row, 1, 1, 6).setValues([[id, String(t.task).trim(), t.category || '', t.priority || 'Medium', 'Not Started', parseDate_(t.due)]]);
     sh.getRange(row, 8).setValue(t.notes || '');
+    props.setProperty(seqKey, String(next));
     return { row: row, id: id, task: String(t.task).trim(), category: t.category || '', priority: t.priority || 'Medium',
              status: 'Not Started', due: t.due || '', link: null, notes: t.notes || '', completed: '' };
   }));
 }
 
-function deleteTask(tab, row) {
+function deleteTask(tab, row, expectedId) {
   return withLock_(() => {
     const sh = memberSheet_(tab);
     row = Number(row);
     if (row < 4) throw new Error('Bad row');
-    if (!sh.getRange(row, 2).getValue()) throw new Error('That task no longer exists');
+    requireTaskId_(sh, row, expectedId);
     sh.getRange(row, 1, 1, 10).clearContent();  // keeps the dropdowns; the row is reused by the next new task
     return true;
   });
@@ -416,12 +426,14 @@ function updateRevisions(rows, status, doneBy) {
   });
 }
 
-/** Bulk: move many tasks' due date (e.g. everything overdue to next Friday). items = [{tab,row}] */
+/** Bulk: move many tasks' due date (e.g. everything overdue to next Friday). items = [{tab,row,id}] */
 function rescheduleTasks(items, iso) {
   const d = parseDate_(iso);
   if (!d) throw new Error('Pick a date');
   return withLock_(() => {
-    (items || []).forEach(it => { const sh = memberSheet_(it.tab), r = Number(it.row); if (r >= 4) sh.getRange(r, 6).setValue(d); });
+    const targets = (items || []).map(it => ({ sh: memberSheet_(it.tab), row: Number(it.row), id: it.id }));
+    targets.forEach(it => { if (it.row < 4) throw new Error('Bad row'); requireTaskId_(it.sh, it.row, it.id); });
+    targets.forEach(it => it.sh.getRange(it.row, 6).setValue(d));
     return true;
   });
 }
@@ -1183,22 +1195,54 @@ function exportValidatedDatasetMenu() {
 /* ============================================================
  *  ACCOUNTS — only the emails in CFG.accounts can sign in.
  *  First time (or "Forgot password"): a 6-digit code is emailed, then the person sets a password.
- *  After that they get a login token that never expires (until they log out or a password reset).
- *  Passwords and tokens are stored only as salted SHA-256 hashes in Script Properties.
+ *  Sessions expire after 30 days or on logout/password reset.
+ *  Passwords use versioned PBKDF2-HMAC-SHA256 records; older hashes upgrade on login.
  * ============================================================ */
 function normEmail_(e) { return String(e || '').trim().toLowerCase(); }
 function accountTab_(email) { return CFG.accounts[normEmail_(email)] || ''; }
 function sha_(s) {
   return Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, s, Utilities.Charset.UTF_8));
 }
-function hashPw_(pw, salt) { let h = salt + '|' + pw; for (let i = 0; i < 300; i++) h = sha_(h + salt); return h; }
+function legacyHashPw_(pw, salt) { let h = salt + '|' + pw; for (let i = 0; i < 300; i++) h = sha_(h + salt); return h; }
+const PASSWORD_ROUNDS = 12000;
+const TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+function pbkdf2Pw_(pw, salt, rounds) {
+  const key = Utilities.newBlob(String(pw)).getBytes();
+  let u = Utilities.computeHmacSha256Signature(Utilities.newBlob(salt + '\x00\x00\x00\x01').getBytes(), key);
+  const out = u.map(b => b & 255);
+  for (let i = 1; i < rounds; i++) {
+    u = Utilities.computeHmacSha256Signature(u, key);
+    for (let j = 0; j < out.length; j++) out[j] ^= u[j] & 255;
+  }
+  return Utilities.base64Encode(out);
+}
+function passwordRecord_(pw) {
+  const salt = Utilities.getUuid();
+  return ['pbkdf2', PASSWORD_ROUNDS, salt, pbkdf2Pw_(pw, salt, PASSWORD_ROUNDS)].join('$');
+}
+function verifyPw_(pw, record) {
+  if (record.indexOf('pbkdf2$') === 0) {
+    const parts = record.split('$'), rounds = Number(parts[1]);
+    if (parts.length !== 4 || !Number.isInteger(rounds) || rounds < 1 || rounds > 100000) return false;
+    return pbkdf2Pw_(pw, parts[2], rounds) === parts[3];
+  }
+  const parts = record.split('|');
+  return parts.length === 2 && legacyHashPw_(pw, parts[0]) === parts[1];
+}
+function emailCode_() {
+  // Utilities.getUuid uses java.util.UUID.randomUUID(), unlike Math.random().
+  const limit = Math.floor(0x100000000 / 900000) * 900000;
+  let n;
+  do { n = parseInt(Utilities.getUuid().slice(0, 8), 16); } while (n >= limit);
+  return String(100000 + n % 900000);
+}
 function props_() { return PropertiesService.getScriptProperties(); }
 function memberName_(tab) { const m = CFG.members.find(x => x.tab === tab); return m ? m.name : tab; }
 
 function sendCode_(email) {
   const p = props_(), key = 'CODE_' + email, old = p.getProperty(key);
   if (old && Date.now() - Number(old.split('|')[2]) < 60000) throw new Error('A code was just sent. Wait a minute before asking again.');
-  const code = String(Math.floor(100000 + Math.random() * 900000));
+  const code = emailCode_();
   p.setProperty(key, [sha_(code + email), Date.now() + 15 * 60000, Date.now(), 0].join('|'));
   MailApp.sendEmail({
     to: email,
@@ -1235,8 +1279,7 @@ function authVerify(email, code, pw) {
   if (Number(tries) >= 5) { p.deleteProperty(key); throw new Error('Too many tries. Ask for a new code.'); }
   if (sha_(String(code).trim() + email) !== h) { p.setProperty(key, [h, exp, sent, Number(tries) + 1].join('|')); throw new Error('Wrong code.'); }
   p.deleteProperty(key);
-  const salt = Utilities.getUuid();
-  p.setProperty('PW_' + email, salt + '|' + hashPw_(pw, salt));
+  p.setProperty('PW_' + email, passwordRecord_(pw));
   revokeTokens_(email);                       // a reset signs out old devices
   return issueToken_(email, tab);
 }
@@ -1248,13 +1291,13 @@ function authLogin(email, pw) {
   if (fail[0] >= 5 && Date.now() - fail[1] < 10 * 60000) throw new Error('Too many wrong passwords. Try again in 10 minutes.');
   const rec = p.getProperty('PW_' + email);
   if (!rec) throw new Error('Set your password first.');
-  const [salt, h] = rec.split('|');
-  if (hashPw_(String(pw || ''), salt) !== h) {
+  if (!verifyPw_(String(pw || ''), rec)) {
     p.setProperty(fk, (fail[0] >= 5 ? 1 : fail[0] + 1) + '|' + Date.now());
     Utilities.sleep(800);
     throw new Error('Wrong password.');
   }
   p.deleteProperty(fk);
+  if (rec.indexOf('pbkdf2$') !== 0) p.setProperty('PW_' + email, passwordRecord_(pw));
   return issueToken_(email, tab);
 }
 function issueToken_(email, tab) {
@@ -1266,7 +1309,11 @@ function tokenAccount_(token) {
   if (!token) return null;
   const rec = props_().getProperty('TOK_' + sha_(String(token)));
   if (!rec) return null;
-  const [email, tab] = rec.split('|');
+  const [email, tab, issued] = rec.split('|');
+  if (!Number(issued) || Date.now() - Number(issued) >= TOKEN_TTL_MS) {
+    props_().deleteProperty('TOK_' + sha_(String(token)));
+    return null;
+  }
   return accountTab_(email) === tab ? { email: email, tab: tab } : null;   // removed from CFG.accounts → no access
 }
 function revokeTokens_(email) {

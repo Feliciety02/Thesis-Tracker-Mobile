@@ -274,10 +274,18 @@ test('task and record writes reject stale rows instead of silently changing empt
   const app = contextFor(sh);
   const task = app.addTask('Fe Anne', { task: 'Collect leaves', due: '2026-11-15' });
   assert.equal(task.row, 4);
-  assert.equal(app.updateTask('Fe Anne', 4, 'task', 'Collect healthy leaves'), true);
+  assert.equal(app.updateTask('Fe Anne', 4, 'task', 'Collect healthy leaves', task.id), true);
   assert.equal(sh.rows[3][1], 'Collect healthy leaves');
-  assert.equal(app.deleteTask('Fe Anne', 4), true);
-  assert.throws(() => app.updateTask('Fe Anne', 4, 'task', 'Stale edit'), /no longer exists/);
+  assert.equal(app.deleteTask('Fe Anne', 4, task.id), true);
+  assert.throws(() => app.updateTask('Fe Anne', 4, 'task', 'Stale edit', task.id), /no longer exists/);
+  const replacement = app.addTask('Fe Anne', { task: 'New task' });
+  assert.equal(replacement.row, task.row);
+  assert.notEqual(replacement.id, task.id, 'a reused row gets a new ID');
+  assert.throws(() => app.updateTask('Fe Anne', 4, 'task', 'Stale edit', task.id), /was replaced/);
+  assert.throws(() => app.deleteTask('Fe Anne', 4, task.id), /was replaced/);
+  assert.throws(() => app.rescheduleTasks([{ tab: 'Fe Anne', row: 4, id: task.id }], '2026-11-20'), /was replaced/);
+  assert.equal(sh.rows[3][1], 'New task');
+  assert.equal(sh.rows[3][5], '');
 
   const record = app.addRecord('sources', { name: 'Dataset', cordana: 10 });
   assert.equal(record.row, 3);
@@ -307,11 +315,11 @@ test('RCPC task follows the collection date and completing it submits every due 
   app.autoLinks_();
   assert.equal(iso(tasks.rows[3][5]), iso(today), 'yesterday’s collection is due today');
   vm.runInContext("CURRENT_USER = 'Rho'", app);
-  assert.throws(() => app.updateTask('Fe Anne', 4, 'status', 'Done'), /Fe Anne handles/);
+  assert.throws(() => app.updateTask('Fe Anne', 4, 'status', 'Done', 'F-11'), /Fe Anne handles/);
   assert.throws(() => app.setSetting('collectionDate', iso(today)), /Fe Anne sets/);
   assert.equal(samples.rows[3][9], '');
   vm.runInContext("CURRENT_USER = 'Fe Anne'", app);
-  app.updateTask('Fe Anne', 4, 'status', 'Done');
+  app.updateTask('Fe Anne', 4, 'status', 'Done', 'F-11');
   assert.ok(samples.rows[3][9] instanceof ScriptDate);
   assert.ok(samples.rows[9][9] instanceof ScriptDate);
   assert.equal(samples.rows[15][9], '', 'an empty reserved label must not be submitted');
@@ -326,7 +334,7 @@ test('RCPC task follows the collection date and completing it submits every due 
   const tomorrow = new ScriptDate(today); tomorrow.setDate(tomorrow.getDate() + 1);
   assert.equal(iso(tasks.rows[3][5]), iso(tomorrow));
   assert.equal(tasks.rows[3][4], 'Not Started', 'a new collection reopens the next hand-over');
-  assert.throws(() => app.updateTask('Fe Anne', 4, 'status', 'Done'), /day after collection/);
+  assert.throws(() => app.updateTask('Fe Anne', 4, 'status', 'Done', 'F-11'), /day after collection/);
   assert.equal(samples.rows[21][9], '', 'the new batch cannot be submitted on collection day');
   app.setSetting('collectionDate', '');
   app.autoLinks_();
