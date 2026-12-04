@@ -1188,6 +1188,7 @@ details.fold[open]>summary{margin-bottom:8px}
 <input type="file" id="camInput" accept="image/*" capture="environment" hidden>
 <input type="file" id="rcptInput" accept="image/*" capture="environment" hidden>
 
+<script src="vue-islands.js"></script>
 <script>
 /* =========================================================
    Data access: Apps Script when deployed, sample data when previewed
@@ -1482,7 +1483,7 @@ const Demo = (() => {
 /* =========================================================
    State + helpers
    ========================================================= */
-const S = { user: null, data: null, view: 'overview', member: 'All', status: 'Open', q: '', revOwner: 'All', revStatus: 'NC', panelTab: 'rev', revSelecting: false, ngFilter: 'All', sampleFilter: null, editTask: null, paperOpen: false, addTaskOpen: false, addExpOpen: false, cam: null, uploading: {}, waiting: {}, queued: {}, nativePending: {}, nativeActive: null, nativeRetry: '', nativeJobsLoaded: false, uploadErrors: {}, serverPhotoLimit: 0, serverCollectionPlan: null, galleryRecovery: null, galleryRecoveryFresh: false, galleryRecoveryChecked: false, redo: {}, preparing: {}, thumbs: {}, previews: {}, shots: {}, phonePending: {}, issues: {}, open: {}, more: 'training', ov: null, gallery: false, photoIndex: null };
+const S = { user: null, data: null, view: 'overview', member: 'All', status: 'Open', q: '', revOwner: 'All', revStatus: 'NC', panelTab: 'rev', revSelecting: false, revSel: {}, ngFilter: 'All', sampleFilter: null, editTask: null, paperOpen: false, addTaskOpen: false, addExpOpen: false, cam: null, uploading: {}, waiting: {}, queued: {}, nativePending: {}, nativeActive: null, nativeRetry: '', nativeJobsLoaded: false, uploadErrors: {}, serverPhotoLimit: 0, serverCollectionPlan: null, galleryRecovery: null, galleryRecoveryFresh: false, galleryRecoveryChecked: false, redo: {}, preparing: {}, thumbs: {}, previews: {}, shots: {}, phonePending: {}, issues: {}, open: {}, more: 'training', ov: null, gallery: false, photoIndex: null };
 const VIEWS = [['overview','Home'],['tasks','Tasks'],['revisions','Panel'],['samples','Samples'],['supplies','Expenses']];
 const MORE = [['training', 'Training runs', 'table_chart'], ['sources', 'Dataset sources', 'dataset'], ['consults', 'Consultations', 'school'], ['defense', 'Final defense', 'event'], ['links', 'Links', 'link']];
 const recs = kind => ((S.data && S.data.records) || {})[kind] || [];
@@ -1960,17 +1961,28 @@ function save(fn, args, apply, onQueued) {
 /* =========================================================
    Render
    ========================================================= */
+let unmountVueView = null, rendering = false, rerenderRequested = false;
 function render() {
   if (!S.data) return;
+  if (rendering) { rerenderRequested = true; return; }
+  rendering = true;
+  try { renderNow(); }
+  finally {
+    rendering = false;
+    if (rerenderRequested) { rerenderRequested = false; queueMicrotask(render); }
+  }
+}
+function renderNow() {
   S.needsRender = false;
   const app = document.getElementById('app');
   // Explicit page actions still render. Carry unsaved fields through those
   // renders, including a filter change made while an expense editor is open.
-  const drafts = [...app.querySelectorAll('#addForm, #addSupply, .recform[data-kind], [data-expense-edit]')]
+  const drafts = [...app.querySelectorAll('#addForm, #addSupply, .recform[data-kind], [data-expense-edit], [data-record-edit]')]
     .filter(editor => editor.getClientRects().length &&
       (!editor.matches('#addForm, #addSupply') || editor.closest('.addwrap.open')))
     .map(editor => ({
-      key: editor.id ? '#' + editor.id : editor.dataset.expenseEdit ? '[data-expense-edit="' + editor.dataset.expenseEdit + '"]' : '.recform[data-kind="' + editor.dataset.kind + '"]',
+      key: editor.id ? '#' + editor.id : editor.dataset.expenseEdit ? '[data-expense-edit="' + editor.dataset.expenseEdit + '"]'
+        : editor.dataset.recordEdit ? '[data-record-edit="' + editor.dataset.recordEdit + '"]' : '.recform[data-kind="' + editor.dataset.kind + '"]',
       fields: [...editor.querySelectorAll('input, select, textarea')].map(field => ({ value: field.value, checked: field.checked }))
     }));
   const keepTaskScroll = S.view === 'tasks' && app.dataset.currentView === 'tasks';
@@ -2009,7 +2021,16 @@ function render() {
   mb.hidden = false; mb.classList.toggle('on', S.view === 'more');
   renderDrawer(); renderFab();
   const fn = { overview: vOverview, tasks: vTasks, revisions: vRevisions, samples: vSamples, supplies: vSupplies, more: vMore }[S.view] || vOverview;
+  if (unmountVueView) { unmountVueView(); unmountVueView = null; }
   app.innerHTML = fn();
+  if (S.view === 'overview') unmountVueView = TrackerVue.mountOverview(S.overviewWidgets);
+  if (S.view === 'more' && S.more === 'links') unmountVueView = TrackerVue.mountLinks(S.linksView);
+  if (S.view === 'more' && S.more === 'defense') unmountVueView = TrackerVue.mountDefense(S.defenseView);
+  if (S.view === 'more' && S.more === 'sources') unmountVueView = TrackerVue.mountSources(S.sourcesView);
+  if (S.view === 'more' && S.more === 'consults') unmountVueView = TrackerVue.mountConsultations(S.consultsView);
+  if (S.view === 'more' && S.more === 'training') unmountVueView = TrackerVue.mountTraining(S.trainingView);
+  if (S.view === 'revisions') unmountVueView = TrackerVue.mountPanel(S.panelView);
+  if (S.view === 'tasks') unmountVueView = TrackerVue.mountTasksHeader(S.taskHeaderView);
   drafts.forEach(({ key, fields }) => {
     const editor = app.querySelector(key);
     if (!editor || !editor.getClientRects().length) return;
@@ -2120,23 +2141,22 @@ function vOverview() {
 
   // team: one line per person
   const team = d.members.map(m => {
-    const s = stats(m), p = pct(s.done, s.total);
-    return '<div class="tm tap" style="--c:' + m.color + '" data-action="goto" data-v="' + esc(m.tab) + '" role="button" tabindex="0"><span class="av">' + esc(m.tab.charAt(0)) + '</span>' +
-      '<div class="tm-main"><div class="tm-top"><b>' + esc(m.tab) + (m.tab === me ? ' <span class="you">You</span>' : '') + '</b><span class="small muted">' + s.done + '/' + s.total + '</span>' +
-        (s.overdue ? '<span class="tagp bad">' + s.overdue + ' overdue</span>' : '') + '<span class="sp"></span><b>' + p + '%</b></div>' +
-      '<div class="bar"><i style="width:' + p + '%"></i></div>' +
-      '<div class="small muted">' + esc(m.role) + (s.next ? ' · next due ' + fmt(s.next.due).replace(/^\w+, /, '') : '') + '</div></div></div>';
-  }).join('');
+    const s = stats(m);
+    return { tab: m.tab, color: m.color, role: m.role, done: s.done, total: s.total,
+      overdue: s.overdue, percent: pct(s.done, s.total),
+      nextDue: s.next ? fmt(s.next.due).replace(/^\w+, /, '') : '' };
+  });
 
   const smp = d.samples, collected = smp.filter(s => s.date).length, submitted = smp.filter(s => s.submitted).length, validated = smp.filter(s => s.validated && s.validated !== 'Unsure').length;
   const supItems = d.supplies.filter(s => s.item), bought = supItems.filter(s => s.bought).length;
-  const ms = [
+  const milestones = [
     ['Panel revisions complied', revDone, revApplic.length, 'var(--brand)'],
     ['Samples sent to RCPC', submitted, Math.max(collected, 1), 'var(--leaf)', submitted + ' of ' + collected + ' collected'],
     ['RCPC results back', validated, Math.max(submitted, 1), 'var(--leaf)', validated + ' of ' + submitted + ' sent'],
     ['Expenses paid', bought, supItems.length, 'var(--leaf)'],
-  ].map(x => '<div class="ms"><div><b style="text-align:left;display:block">' + x[0] + '</b><span class="small muted">' + (x[4] || x[1] + ' of ' + x[2]) + '</span></div>' +
-    '<div class="bar" style="--c:' + x[3] + '"><i style="width:' + pct(x[1], x[2]) + '%"></i></div><b>' + pct(x[1], x[2]) + '%</b></div>').join('');
+  ].map(x => ({ label: x[0], detail: x[4] || x[1] + ' of ' + x[2],
+    color: x[3], percent: pct(x[1], x[2]) }));
+  S.overviewWidgets = { members: team, milestones, currentUser: me };
 
   const lg = leafProgress(), dd = settings().defenseDate, dn = daysUntil(dd);
   const openC = recs('consults').filter(c => c.status !== 'Done').length;
@@ -2173,12 +2193,12 @@ function vOverview() {
       '<label class="dlrow"><div><b>' + left(dd, dn, 'Done') + '</b><span>to final defense</span></div>' +
         '<input type="date" data-change="setting" data-field="defenseDate" value="' + esc(dd || '') + '" aria-label="Final defense date"></label>' +
     '</div></div>' + research +
-    (phone ? '<div class="homefold">' + fold('team', 'Team', '<div class="team">' + team + '</div>') +
-      fold('ms', 'Milestones', ms) + fold('act', 'Recent activity', activityHtml()) + '</div>' :
+    (phone ? '<div class="homefold">' + fold('team', 'Team', '<div class="team" id="overviewTeam"></div>') +
+      fold('ms', 'Milestones', '<div id="overviewMilestones"></div>') + fold('act', 'Recent activity', activityHtml()) + '</div>' :
     '<div class="section grid g2 homegrid">' + upnext +
-      '<div class="card"><h3>Team</h3><div class="team">' + team + '</div></div></div>' +
+      '<div class="card"><h3>Team</h3><div class="team" id="overviewTeam"></div></div></div>' +
     '<div class="section grid g2 homegrid">' +
-      '<div class="card"><h3>Milestones</h3>' + ms + '</div>' +
+      '<div class="card"><h3>Milestones</h3><div id="overviewMilestones"></div></div>' +
       '<div class="card"><h3>Recent activity</h3>' + activityHtml() + '</div></div>');
 }
 
@@ -2201,30 +2221,12 @@ function activityHtml() {
 
 /* ---------- Tasks ---------- */
 function vTasks() {
-  const d = S.data, L = d.lists;
-  const memberChips = ['All', ...d.members.map(m => m.tab)].map(t => {
-    const m = member(t);
-    return '<button class="chip ' + (S.member === t ? 'on' : '') + '" data-action="member" data-v="' + esc(t) + '"' + (m ? ' style="--c:' + m.color + '"' : '') + '>' +
-      (m ? '<span class="dot"></span>' : '') + esc(t === 'All' ? 'Everyone' : t) + '</button>';
-  }).join('');
-  const statusChips = '<select class="ownsel" data-change="taskStatus" aria-label="Which tasks">' + [['Open', 'Open'], ['Done', 'Done'], ['All', 'All tasks']].map(([k, l]) => '<option value="' + k + '"' + (S.status === k ? ' selected' : '') + '>' + l + '</option>').join('') + '</select>';
-  const opt = (arr, sel) => arr.map(x => '<option' + (x === sel ? ' selected' : '') + '>' + esc(x) + '</option>').join('');
-  const defMember = S.member !== 'All' ? S.member : d.members[0].tab;
-
-  return '<div class="row" style="margin-bottom:14px"><h2 style="margin:0">Tasks</h2><div class="sp"></div>' +
-    '<span class="searchwrap"><input type="search" id="q" placeholder="Search tasks" value="' + esc(S.q) + '" style="width:220px" aria-label="Search tasks">' +
-      '<button type="button" class="clr" id="qClear" data-action="clearSearch" aria-label="Clear search"' + (S.q ? '' : ' hidden') + '>' + ic('close') + '</button></span></div>' +
-    '<div class="addwrap' + (S.addTaskOpen ? ' open' : '') + '"><button class="btn ' + (S.addTaskOpen ? 'ghost ' : '') + 'addtoggle" data-action="toggleAddTask">' + (S.addTaskOpen ? '' + ic('close') + ' Cancel' : '' + ic('add') + ' Add task') + '</button>' +
-    '<form class="add card" id="addForm" style="padding:12px">' +
-    '<label class="fl wide">Task<input type="text" name="task" placeholder="What needs doing?" enterkeyhint="next" required></label>' +
-    '<label class="fl">For<select name="tab">' + d.members.map(m => '<option' + (m.tab === defMember ? ' selected' : '') + '>' + esc(m.tab) + '</option>').join('') + '</select></label>' +
-    '<label class="fl">Due<input type="date" name="due"></label>' +
-    '<label class="fl">Category<select name="category">' + opt(L.categories, 'DA RCPC') + '</select></label>' +
-    '<label class="fl">Priority<select name="priority">' + opt(L.priorities, 'Medium') + '</select></label>' +
-    '<button class="btn wide" type="submit">' + ic('add') + ' Add task</button></form></div>' +
-    meetingAgendaFallbackHtml() +
-    '<div class="row filters taskfilters"><div class="chips">' + memberChips + '</div>' + statusChips + '</div>' +
-    '<div class="tasks" id="taskList"></div>';
+  const d = S.data;
+  S.taskHeaderView = { members: d.members.map(m => ({ tab: m.tab, color: m.color })),
+    member: S.member, status: S.status, query: S.q, addOpen: S.addTaskOpen,
+    lists: { categories: d.lists.categories, priorities: d.lists.priorities },
+    defaultMember: S.member !== 'All' ? S.member : d.members[0].tab };
+  return '<div id="tasksHeader"></div>' + meetingAgendaFallbackHtml() + '<div class="tasks" id="taskList"></div>';
 }
 function meetingAgendaFallbackHtml() {
   if (S.data.members.some(m => m.tasks.some(t => t.task === NOV9_MEETING_TASK))) return '';
@@ -2309,48 +2311,35 @@ function taskEditor(t) {
 
 /* ---------- Panel revisions ---------- */
 function vRevisions() {
-  const tabs = [['rev', 'Revisions'], ['ng', 'NG checklist']].map(([k, l]) =>
-    '<button role="tab" aria-selected="' + (S.panelTab === k) + '" class="' + (S.panelTab === k ? 'on' : '') + '" data-action="panelTab" data-v="' + k + '">' + (S.panelTab === k ? ic('check') : '') + l + '</button>').join('');
-  return '<div class="ptitle"><h2>Panel</h2><div class="seg2" role="tablist">' + tabs + '</div></div>' + (S.panelTab === 'ng' ? vNG() : vRevList());
+  if (S.panelTab === 'ng') vNG(); else vRevList();
+  S.panelView = { tab: S.panelTab, ng: S.ngView || null, revisions: S.revisionsView || null };
+  return '<div id="panelScreen"></div>';
 }
 function vRevList() {
   const d = S.data, me = S.user;
   const applic = d.revisions.filter(r => r.status !== 'NA'), c = applic.filter(r => r.status === 'C').length;
   const withPage = applic.filter(r => r.status === 'C' && r.page).length, signed = applic.filter(r => r.status === 'C' && r.signed).length;
-  const ready = applic.length && withPage === applic.length && signed === applic.length;
   const openBy = d.members.map(m => m.tab + ' ' + applic.filter(r => r.status !== 'C' && r.owner.indexOf(m.tab) > -1).length).join(' · ');
   const byOwner = r => S.revOwner === 'All' || r.owner.indexOf(S.revOwner) > -1;
   const n = st => d.revisions.filter(r => byOwner(r) && (st === 'All' || r.status === st)).length;
-  const stChips = [['NC', 'Not yet'], ['C', 'Complied'], ['All', 'All']].map(([k, l]) =>
-    '<button class="chip ' + (S.revStatus === k ? 'on' : '') + '" data-action="revStatus" data-v="' + k + '">' + l + ' ' + n(k) + '</button>').join('');
   const owners = ['All', me].concat(d.members.map(m => m.tab).filter(t => t !== me), ['Team']);
-  const ownerSel = '<select class="ownsel" data-change="revOwnerSel" aria-label="Whose items">' + owners.map(o => '<option value="' + esc(o) + '"' + (S.revOwner === o ? ' selected' : '') + '>' + esc(o === 'All' ? 'Everyone' : o === me ? 'Mine' : o) + '</option>').join('') + '</select>';
   const list = d.revisions.filter(r => byOwner(r) && (S.revStatus === 'All' || r.status === S.revStatus));
-  const sel = S.revSelecting;
   const groups = [];
   list.forEach(r => { const g = groups[groups.length - 1]; if (g && g.item === r.item) g.rows.push(r); else groups.push({ item: r.item, rows: [r] }); });
-  const body = groups.length ? groups.map(g => '<div class="rgroup"><div class="rhead"><span class="rnum">' + esc(g.item) + '</span><h3 style="margin:0">' + esc(g.rows[0].section.split(' – ')[0]) + '</h3></div>' +
-    g.rows.map(r => {
-      const warn = /^(\u26A0|Important:)/i.test(r.comment), comment = r.comment.replace(/^(\u26A0\uFE0F?|Important:)\s*/i, '');
-      const SEG = { C: ic('check') + ' Complied', NC: 'Not yet', NA: 'N/A' };
-      const act = '<div class="seg rseg" role="group" aria-label="Status">' + ['C', 'NC', 'NA'].map(st => '<button class="' + st + (r.status === st ? ' on' : '') + '" data-action="rev" data-row="' + r.row + '" data-v="' + st + '" aria-pressed="' + (r.status === st) + '">' + SEG[st] + '</button>').join('') + '</div>' +
-        (r.status === 'C' ? '<div class="rmore2"><label class="pgl">Page no.<input type="text" inputmode="numeric" placeholder="e.g. 12" value="' + esc(r.page) + '" data-change="rev" data-row="' + r.row + '" data-field="page"></label>' +
-          '<label class="ck"><input type="checkbox" ' + (r.signed ? 'checked' : '') + ' data-change="rev" data-row="' + r.row + '" data-field="signed">Signed by adviser</label></div>' : '');
-      return '<div class="ritem ' + esc(r.status) + (sel ? ' sel' : '') + '">' + (sel ? '<input type="checkbox" class="pick" data-change="revsel" data-row="' + r.row + '"' + (S.revSel[r.row] ? ' checked' : '') + ' aria-label="Select item">' : '') +
-        '<div class="rbody"><div class="' + (warn ? 'warn' : '') + '">' + (warn ? ic('warning') + ' ' : '') + esc(comment) + '</div>' +
-        '<div class="small muted">' + esc(r.section) + ' · <span class="own" style="color:' + ownerColor(r.owner) + '">' + esc(r.owner) + '</span>' + (r.status === 'C' && r.doneBy ? ' · <span class="doneby">' + ic('check') + ' ' + esc(r.doneBy) + '</span>' : '') + '</div>' +
-        textNoteHtml('Notes', r.notes) + act + '</div></div>';
-    }).join('') + '</div>').join('') : '<div class="empty">' + (S.revStatus === 'NC' ? 'Nothing left to do here.' : 'No items match these filters.') + '</div>';
-  const nSel = Object.keys(S.revSel).length;
-  const bulk = sel ? '<div class="bulk"><b>' + nSel + ' selected</b><span class="sp"></span>' +
-      (nSel ? '<button class="btn" data-action="revBulk" data-v="C">' + ic('check') + ' Complied (by me)</button><button class="btn ghost" data-action="revBulk" data-v="NC">Not yet</button>' : '') +
-      '<button class="btn ghost" data-action="revSelAll">All ' + list.length + '</button><button class="btn ghost" data-action="revSelecting">Done</button></div>' : '';
-  return '<div class="card revsum"><div class="row" style="align-items:baseline;gap:8px"><b class="big">' + c + ' of ' + applic.length + '</b><span class="muted">complied</span><span class="sp"></span>' +
-      (ready ? '<span class="tagp ok">' + ic('check_circle') + ' Ready for endorsement</span>' : '') + '</div>' +
-      '<div class="bar" style="margin:10px 0 8px"><i style="width:' + pct(c, applic.length) + '%"></i></div>' +
-      '<div class="small muted">' + withPage + ' with page no. · ' + signed + ' signed by adviser · To do: ' + esc(openBy) + '</div></div>' +
-    '<div class="row filters revfilters"><div class="chips">' + stChips + '</div>' + ownerSel +
-      '<button class="btn text" data-action="revSelecting">' + (S.revSelecting ? 'Cancel' : 'Select') + '</button></div>' + bulk + body;
+  S.revisionsView = {
+    summary: { done: c, total: applic.length, percent: pct(c, applic.length), withPage, signed,
+      ready: !!applic.length && withPage === applic.length && signed === applic.length, openBy },
+    filters: [['NC', 'Not yet'], ['C', 'Complied'], ['All', 'All']].map(([key, label]) => ({ key, label, count: n(key) })),
+    owners: owners.map(key => ({ key, label: key === 'All' ? 'Everyone' : key === me ? 'Mine' : key })),
+    owner: S.revOwner, status: S.revStatus,
+    groups: groups.map((group, i) => ({ key: i, item: group.item,
+      title: group.rows[0].section.split(' – ')[0], rows: group.rows.map(r => ({ ...r,
+        warn: /^(\u26A0|Important:)/i.test(r.comment),
+        comment: r.comment.replace(/^(\u26A0\uFE0F?|Important:)\s*/i, ''), color: ownerColor(r.owner) })) })),
+    selecting: S.revSelecting, selectedRows: S.revSel, selectedCount: Object.keys(S.revSel).length,
+    filteredCount: list.length,
+  };
+  return '';
 }
 const NG_SECTIONS = {
   A1: ['Step 1 · Photocopy and staple', 'Photocopy these forms and staple them together.'],
@@ -2362,25 +2351,16 @@ function vNG() {
   const all = recs('ng'), me = S.user;
   const shown = all.filter(x => S.ngFilter === 'All' || (S.ngFilter === 'Mine' ? (x.who === me || x.who === 'Team') : !x.done));
   const done = all.filter(x => x.done).length;
-  const chips = [['All', 'All'], ['Todo', 'To do'], ['Mine', 'Mine + team']].map(([k, l]) => '<button class="chip ' + (S.ngFilter === k ? 'on' : '') + '" data-action="ngFilter" data-v="' + k + '">' + l + '</button>').join('');
-  const row = x => {
-    const m = TEAM.find(t => t.tab === x.who), open = S.open['ng_' + x.row];
-    return '<div class="drow' + (x.done ? ' done' : '') + '"><input type="checkbox" data-change="rec" data-kind="ng" data-row="' + x.row + '" data-field="done"' + (x.done ? ' checked' : '') + (x.tempId ? ' disabled' : '') + ' aria-label="Done">' +
-      '<div style="flex:1;min-width:0"><div class="ditem">' + esc(x.item) + '</div><div class="small muted"><span class="who" style="--c:' + (m ? m.color : 'var(--muted)') + '"><i></i>' + esc(x.who || 'Team') + '</span>' +
-      (x.done && x.doneBy ? ' · <span class="doneby">' + ic('check') + ' ' + esc(x.doneBy) + '</span>' : '') + '</div>' +
-      (!open ? textNoteHtml('Notes', x.notes) : '') +
-      (open ? '<div class="sc-grid" style="margin-top:8px">' + recField('ng', x, 'notes', 'Notes', 'area') + '</div>' : '') + '</div>' + recTools('ng', x) + '</div>';
-  };
-  const secs = ['A1', 'A2', 'A3', 'B'].map(k => {
+  const sections = ['A1', 'A2', 'A3', 'B'].map(k => {
     const xs = shown.filter(x => x.section === k);
-    if (!xs.length) return '';
-    return '<div class="ngsec"><h3>' + esc(NG_SECTIONS[k][0]) + '</h3>' + (NG_SECTIONS[k][1] ? '<p class="small muted">' + esc(NG_SECTIONS[k][1]) + '</p>' : '') + '</div>' + xs.map(row).join('');
-  }).join('');
-  return '<div class="card revsum"><div class="row" style="align-items:baseline;gap:8px"><b class="big">' + done + ' of ' + all.length + '</b><span class="muted">done</span></div>' +
-      '<div class="bar" style="margin:10px 0 8px"><i style="width:' + pct(done, all.length) + '%"></i></div>' +
-      '<div class="small muted">NG & Grade Processing · Thesis and Capstone Project 1 · Adviser: ' + esc(S.data.panel.adviser) + '</div></div>' +
-    '<div class="row filters"><div class="chips">' + chips + '</div></div>' +
-    (secs || '<div class="empty">' + (all.length ? 'Nothing to show for this filter.' : 'Run setupTracker in the sheet to add the checklist.') + '</div>');
+    if (!xs.length) return null;
+    return { key: k, title: NG_SECTIONS[k][0], description: NG_SECTIONS[k][1],
+      items: xs.map(x => ({ ...x, color: (TEAM.find(t => t.tab === x.who) || {}).color || 'var(--muted)',
+        expanded: !!S.open['ng_' + x.row] })) };
+  }).filter(Boolean);
+  S.ngView = { sections, done, total: all.length, percent: pct(done, all.length),
+    adviser: S.data.panel.adviser || '', filter: S.ngFilter };
+  return '';
 }
 
 /* ---------- Samples ---------- */
@@ -3853,7 +3833,6 @@ async function consumeNativeRestored() {
 window.addEventListener('thesis-camera-restored', consumeNativeRestored);
 
 /* ---------- Links ---------- */
-const ICON = { doc: ic('description'), folder: ic('folder'), sheet: ic('table_chart'), mail: ic('mail') };
 /* ---------- More: training runs, consultations, final defense, links ---------- */
 function vMore() {
   const cur = MORE.find(x => x[0] === S.more) || MORE[0];
@@ -3861,19 +3840,6 @@ function vMore() {
   const own = ['training', 'sources', 'consults'].indexOf(cur[0]) > -1;     // these pages already have their own title
   return (own ? '' : '<div class="ptitle"><h2>' + esc(cur[1]) + '</h2></div>') + body();
 }
-const recField = (kind, r, f, label, type, extra) => {
-  const at = 'data-change="rec" data-kind="' + kind + '" data-row="' + r.row + '" data-field="' + f + '"' + (r.tempId ? ' disabled' : '');
-  const v = r[f] == null ? '' : r[f];
-  const input = type === 'area' ? '<textarea ' + at + '>' + esc(v) + '</textarea>'
-    : '<input type="' + (type || 'text') + '"' + (type === 'number' ? ' step="any" inputmode="decimal"' : '') + ' value="' + esc(v) + '" ' + at + (extra || '') + '>';
-  return '<label' + (type === 'area' ? ' class="wide"' : '') + '>' + label + input + '</label>';
-};
-const recTools = (kind, r) => r.tempId ? '<span class="qchip">' + ic('hourglass_empty') + ' waiting to sync</span>' :
-  '<button class="morebtn" data-action="toggleCard" data-v="' + kind + '_' + r.row + '">' + (S.open[kind + '_' + r.row] ? 'Less ' + ic('keyboard_arrow_up') + '' : 'Edit ' + ic('keyboard_arrow_down') + '') + '</button>';
-const recAdd = (kind, label, fields) => '<div class="addwrap open">' +
-  '<button class="btn ' + (S.addRec === kind ? 'ghost ' : '') + '" style="width:100%;margin-bottom:12px" data-action="addRec" data-v="' + kind + '">' + (S.addRec === kind ? '' + ic('close') + ' Cancel' : '' + ic('add') + ' ' + label) + '</button>' +
-  (S.addRec === kind ? '<form class="card recform" data-kind="' + kind + '">' + fields + '<button class="btn wide" type="submit">' + ic('add') + ' ' + label + '</button></form>' : '') + '</div>';
-
 const MODELS = ['Baseline EfficientNetB0', 'Enhanced EfficientNetB0'];
 const METRICS = [['accuracy', 'Accuracy', '%'], ['precision', 'Precision', '%'], ['recall', 'Recall', '%'], ['f1', 'F1', '%'], ['size', 'Size', ' MB'], ['speed', 'Speed', ' ms']];
 function bestRuns() {
@@ -3891,37 +3857,10 @@ function compareTSV() {
 function vTraining() {
   const runs = recs('training').slice().sort((a, b) => (b.date || '').localeCompare(a.date || '') || b.row - a.row);
   const best = bestRuns();
-  const fmtM = v => v === '' || v == null ? '—' : v;
-  const cmp = best.length ? '<div class="card" style="margin-bottom:14px;padding:14px 16px"><h3 style="margin:0">Best run per model</h3>' +
-    '<div class="tscroll"><table class="mtable"><thead><tr><th>Model</th><th>Run</th>' + METRICS.map(m => '<th>' + m[1] + (m[2].trim() === '%' ? ' %' : m[2]) + '</th>').join('') + '</tr></thead><tbody>' +
-    best.map(r => '<tr><td><b>' + esc(r.model || '—') + '</b></td><td>' + esc(r.run || '') + '</td>' + METRICS.map(m => '<td>' + esc(fmtM(r[m[0]])) + '</td>').join('') + '</tr>').join('') +
-    '</tbody></table></div>' +
-    '<div class="bestcards">' + best.map(r => '<div class="bc"><b>' + esc(r.model || '—') + '</b><span class="small muted"> · ' + esc(r.run || '') + '</span><dl>' +
-      METRICS.map(m => '<div><dt>' + m[1] + '</dt><dd>' + esc(fmtM(r[m[0]])) + (fmtM(r[m[0]]) === '—' ? '' : m[2].trim() === '%' ? '%' : esc(m[2])) + '</dd></div>').join('') + '</dl></div>').join('') + '</div>' +
-    '<div class="row" style="margin-top:10px"><button class="btn" data-action="copyCompare">' + ic('content_copy') + ' Copy table for Chapter 4</button><span class="small muted">Paste into Google Docs. It becomes a table.</span></div></div>' : '';
-  const today = localDay();
-  const form = recAdd('training', 'Add training run',
-    '<label class="fl">Date<input type="date" name="date" value="' + today + '"></label>' +
-    '<label class="fl wide">Model<input type="text" name="model" list="modelList" placeholder="Baseline or Enhanced EfficientNetB0" required></label>' +
-    '<label class="fl">Run name<input type="text" name="run" placeholder="e.g. coord-attn-2"></label>' +
-    '<label class="fl">Dataset / split<input type="text" name="dataset" placeholder="e.g. 80/20"></label>' +
-    '<label class="fl">Epochs<input type="number" name="epochs" min="0" inputmode="numeric"></label>' +
-    METRICS.map(m => '<label class="fl">' + m[1] + ' (' + m[2].trim() + ')<input type="number" step="any" min="0" name="' + m[0] + '" inputmode="decimal"></label>').join('') +
-    '<label class="fl wide">Notes<input type="text" name="notes" placeholder="What changed in this run?"></label>');
-  const cards = runs.map(r => {
-    const open = S.open['training_' + r.row];
-    return '<div class="sc" style="--c:var(--brand)"><div><b>' + esc(r.model || 'Model') + '</b><div class="small muted">' + esc([r.run, r.date ? fmt(r.date) : '', r.dataset].filter(Boolean).join(' · ')) + '</div></div>' +
-      '<div class="metrics">' + METRICS.filter(m => r[m[0]] !== '' && r[m[0]] != null).map(m => '<span class="tagp">' + m[1] + ' ' + esc(r[m[0]]) + m[2] + '</span>').join('') +
-        (r.epochs ? '<span class="tagp">' + esc(r.epochs) + ' epochs</span>' : '') + '</div>' +
-      (!open ? textNoteHtml('Notes', r.notes) : '') +
-      (open ? '<div class="sc-grid">' + recField('training', r, 'model', 'Model', 'text', ' list="modelList"') + recField('training', r, 'run', 'Run name') +
-        recField('training', r, 'date', 'Date', 'date') + recField('training', r, 'dataset', 'Dataset / split') + recField('training', r, 'epochs', 'Epochs', 'number') +
-        METRICS.map(m => recField('training', r, m[0], m[1] + ' (' + m[2].trim() + ')', 'number')).join('') + recField('training', r, 'notes', 'Notes', 'area') + '</div>' : '') +
-      '<div class="sc-foot"><span class="small muted">' + (r.by ? 'Added by ' + esc(r.by) : '') + '</span><span class="sp"></span>' +
-        (open ? '<button class="iconbtn" data-action="recDel" data-kind="training" data-row="' + r.row + '" aria-label="Delete run" title="Delete">' + ic('delete') + '</button>' : '') + recTools('training', r) + '</div></div>';
-  }).join('');
-  return '<h2 style="margin:0 0 12px">Training runs</h2><datalist id="modelList">' + MODELS.map(m => '<option value="' + esc(m) + '">').join('') + '</datalist>' + cmp + form +
-    '<div class="scards">' + (cards || '<div class="empty" style="grid-column:1/-1">No runs yet. Add each training run here, baseline and enhanced, so Chapter 4 can compare them.</div>') + '</div>';
+  S.trainingView = { items: runs.map(x => ({ ...x, formattedDate: x.date ? fmt(x.date) : '' })),
+    best, metrics: METRICS, models: MODELS, today: localDay(), addOpen: S.addRec === 'training',
+    expandedRows: Object.fromEntries(runs.map(x => [x.row, !!S.open['training_' + x.row]])) };
+  return '<div id="trainingScreen"></div>';
 }
 const SRC_CLS = [['cordana', 'Cordana'], ['sigatoka', 'Black Sigatoka'], ['healthy', 'Healthy'], ['other', 'Other']];
 const srcTotal = x => SRC_CLS.reduce((a, [k]) => a + (+x[k] || 0), 0);
@@ -3934,96 +3873,42 @@ function sourcesTSV() {
 function vSources() {
   const list = recs('sources'), sum = k => list.reduce((a, x) => a + (+x[k] || 0), 0), grand = list.reduce((a, x) => a + srcTotal(x), 0);
   const types = ['Kaggle', 'Mendeley Data', 'GitHub', 'Paper', 'Website', 'Drive', 'Other'];
-  const table = list.length ? '<div class="card" style="margin-bottom:14px;padding:14px 16px"><h3 style="margin:0">Images per source</h3>' +
-    '<div class="tscroll"><table class="mtable srctable"><thead><tr><th>Source</th><th>Type</th>' + SRC_CLS.map(c => '<th>' + c[1] + '</th>').join('') + '<th>Total</th></tr></thead><tbody>' +
-    list.map(x => '<tr><td>' + (x.link ? '<a class="btn ghost compact" href="' + esc(x.link) + '" target="_blank" rel="noopener">' + esc(x.name || 'Source') + ' ' + ic('open_in_new') + '</a>' : esc(x.name || 'Source')) + '</td><td>' + esc(x.type || '') + '</td>' +
-      SRC_CLS.map(([k]) => '<td>' + (+x[k] || 0) + '</td>').join('') + '<td><b>' + srcTotal(x) + '</b></td></tr>').join('') +
-    '</tbody><tfoot><tr><td>Total</td><td></td>' + SRC_CLS.map(([k]) => '<td>' + sum(k) + '</td>').join('') + '<td>' + grand + '</td></tr></tfoot></table></div>' +
-    '<div class="row" style="margin-top:10px"><button class="btn" data-action="copySources">' + ic('content_copy') + ' Copy table for the paper</button><span class="small muted">Paste into Google Docs. It becomes a table.</span></div></div>' : '';
-  const form = recAdd('sources', 'Add dataset source',
-    '<label class="fl wide">Source / dataset name<input type="text" name="name" required placeholder="e.g. Banana Leaf Disease Images"></label>' +
-    '<label class="fl wide">Link or Drive folder<input type="url" name="link" placeholder="https://"></label>' +
-    '<label class="fl">Type<select name="type">' + types.map(t => '<option>' + t + '</option>').join('') + '</select></label>' +
-    '<label class="fl">Date downloaded<input type="date" name="date" value="' + localDay() + '"></label>' +
-    SRC_CLS.map(([k, l]) => '<label class="fl">' + l + ' images<input type="number" min="0" name="' + k + '" inputmode="numeric" placeholder="0"></label>').join('') +
-    '<label class="fl wide">License / how to cite<input type="text" name="license" placeholder="e.g. CC BY 4.0 · cite the authors"></label>' +
-    '<label class="fl wide">Notes<input type="text" name="notes" placeholder="e.g. which classes were removed and why"></label>');
-  const cards = list.map(x => {
-    const open = S.open['sources_' + x.row];
-    return '<div class="sc" style="--c:var(--leaf)"><div><b>' + esc(x.name || 'Source') + '</b><div class="small muted">' + esc([x.type, x.date ? fmt(x.date) : '', x.license].filter(Boolean).join(' · ')) + '</div></div>' +
-      '<div class="metrics">' + SRC_CLS.filter(([k]) => +x[k]).map(([k, l]) => '<span class="tagp">' + l + ' ' + (+x[k]) + '</span>').join('') + '<span class="tagp ok">Total ' + srcTotal(x) + '</span></div>' +
-      (x.link ? '<a class="btn ghost compact" href="' + esc(x.link) + '" target="_blank" rel="noopener">' + ic('link') + ' Open source</a>' : '<span class="small" style="color:var(--red)">' + ic('warning') + ' Add the link or Drive folder</span>') +
-      (!open ? textNoteHtml('Notes', x.notes) : '') +
-      (open ? '<div class="sc-grid">' + recField('sources', x, 'name', 'Name') + recField('sources', x, 'link', 'Link or Drive folder', 'url') +
-        '<label>Type<select data-change="rec" data-kind="sources" data-row="' + x.row + '" data-field="type">' + types.map(t => '<option' + (t === x.type ? ' selected' : '') + '>' + esc(t) + '</option>').join('') + '</select></label>' +
-        SRC_CLS.map(([k, l]) => recField('sources', x, k, l, 'number')).join('') + recField('sources', x, 'license', 'License / how to cite') + recField('sources', x, 'date', 'Date downloaded', 'date') +
-        recField('sources', x, 'notes', 'Notes', 'area') + '</div>' : '') +
-      '<div class="sc-foot"><span class="small muted">' + (x.by ? 'Added by ' + esc(x.by) : '') + '</span><span class="sp"></span>' +
-        (open ? '<button class="iconbtn" data-action="recDel" data-kind="sources" data-row="' + x.row + '" aria-label="Delete source" title="Delete">' + ic('delete') + '</button>' : '') + recTools('sources', x) + '</div></div>';
-  }).join('');
-  return '<div class="row" style="margin-bottom:12px"><h2 style="margin:0">Dataset sources</h2><div class="sp"></div><b>' + grand + ' images · ' + list.length + ' source' + (list.length === 1 ? '' : 's') + '</b></div>' +
-    '<p class="small muted" style="margin:-4px 0 12px">Every online dataset used, with its link and how many images per class came from it.</p>' + table + form +
-    '<div class="scards">' + (cards || '<div class="empty" style="grid-column:1/-1">No sources yet. Rho: add each online dataset with its link or Drive folder and image counts.</div>') + '</div>';
+  S.sourcesView = { items: list.map(x => ({ ...x, total: srcTotal(x), formattedDate: x.date ? fmt(x.date) : '' })),
+    classes: SRC_CLS, types, totals: SRC_CLS.map(([k]) => sum(k)), grand,
+    today: localDay(), addOpen: S.addRec === 'sources',
+    expandedRows: Object.fromEntries(list.map(x => [x.row, !!S.open['sources_' + x.row]])) };
+  return '<div id="sourcesScreen"></div>';
 }
 function vConsults() {
   const list = recs('consults').slice().sort((a, b) => (b.date || '').localeCompare(a.date || '') || b.row - a.row);
   const people = [S.data.panel.adviser].concat(S.data.panel.members);
-  const form = recAdd('consults', 'Add consultation',
-    '<label class="fl">Date<input type="date" name="date" value="' + localDay() + '"></label>' +
-    '<label class="fl">With<input type="text" name="with" list="peopleList" value="' + esc(S.data.panel.adviser) + '"></label>' +
-    '<label class="fl wide">Topic<input type="text" name="topic" placeholder="e.g. Objectives, Chapter 3" required></label>' +
-    '<label class="fl wide">Feedback<textarea name="feedback" placeholder="What did they say?"></textarea></label>' +
-    '<label class="fl wide">What we did<textarea name="action" placeholder="Fill in later if not done yet"></textarea></label>');
-  const cards = list.map(c => {
-    const open = S.open['consults_' + c.row], done = c.status === 'Done';
-    return '<div class="sc' + (done ? ' sub' : '') + '" style="--c:var(--leaf)"><div class="sc-top"><b>' + esc(c.with || '—') + '</b><span class="small muted">' + esc(c.date ? fmt(c.date) : '') + '</span><span class="sp"></span>' +
-        '<button class="tagp ' + (done ? 'ok' : 'warn') + '" style="border:0;cursor:pointer" data-action="recSet" data-kind="consults" data-row="' + c.row + '" data-field="status" data-v="' + (done ? 'Open' : 'Done') + '"' + (c.tempId ? ' disabled' : '') + '>' + (done ? '' + ic('check') + ' Done' : 'Open') + '</button></div>' +
-      '<div class="sc-sum" style="cursor:default"><div class="ttl">' + esc(c.topic || 'Consultation') + '</div>' +
-        (!open ? textNoteHtml('Feedback', c.feedback) + textNoteHtml('What we did', c.action) : '') + '</div>' +
-      (open ? '<div class="sc-grid">' + recField('consults', c, 'with', 'With', 'text', ' list="peopleList"') + recField('consults', c, 'date', 'Date', 'date') +
-        recField('consults', c, 'topic', 'Topic') + '<span></span>' + recField('consults', c, 'feedback', 'Feedback', 'area') + recField('consults', c, 'action', 'What we did', 'area') + '</div>' : '') +
-      '<div class="sc-foot"><label class="ck"><input type="checkbox" data-change="rec" data-kind="consults" data-row="' + c.row + '" data-field="signed"' + (c.signed ? ' checked' : '') + (c.tempId ? ' disabled' : '') + '>Signed</label>' +
-        '<span class="sp"></span>' + (open ? '<button class="iconbtn" data-action="recDel" data-kind="consults" data-row="' + c.row + '" aria-label="Delete" title="Delete">' + ic('delete') + '</button>' : '') + recTools('consults', c) + '</div></div>';
-  }).join('');
   const nOpen = list.filter(c => c.status !== 'Done').length;
-  return '<div class="row" style="margin-bottom:12px"><h2 style="margin:0">Consultations</h2><div class="sp"></div><b>' + list.length + ' logged · ' + nOpen + ' open</b></div><datalist id="peopleList">' + people.map(x => '<option value="' + esc(x) + '">').join('') + '</datalist>' + form +
-    '<div class="scards">' + (cards || '<div class="empty" style="grid-column:1/-1">No consultations yet. Log each meeting with your adviser or panel here.</div>') + '</div>';
+  S.consultsView = { items: list.map(x => ({ ...x, formattedDate: x.date ? fmt(x.date) : '' })), people,
+    adviser: S.data.panel.adviser || '', today: localDay(), openCount: nOpen,
+    addOpen: S.addRec === 'consults', expandedRows: Object.fromEntries(list.map(x => [x.row, !!S.open['consults_' + x.row]])) };
+  return '<div id="consultationsScreen"></div>';
 }
 function vDefense() {
   const items = recs('defense'), done = items.filter(x => x.done).length, dd = settings().defenseDate, n = daysUntil(dd);
-  const owners = TEAM.map(t => t.tab).concat(['Team']);
-  const rows = items.map(x => {
-    const open = S.open['defense_' + x.row];
-    return '<div class="drow' + (x.done ? ' done' : '') + '"><input type="checkbox" data-change="rec" data-kind="defense" data-row="' + x.row + '" data-field="done"' + (x.done ? ' checked' : '') + (x.tempId ? ' disabled' : '') + ' aria-label="Done">' +
-      '<div style="flex:1;min-width:0"><div class="ditem">' + esc(x.item) + '</div><div class="small muted">' + esc(x.owner || '') + (x.done && x.doneBy ? ' · <span class="doneby">' + ic('check') + ' ' + esc(x.doneBy) + '</span>' : '') + '</div>' +
-      (!open ? textNoteHtml('Notes', x.notes) : '') +
-      (open ? '<div class="sc-grid" style="margin-top:8px">' + recField('defense', x, 'item', 'Item') + '<label>Owner<select data-change="rec" data-kind="defense" data-row="' + x.row + '" data-field="owner">' +
-        owners.map(o => '<option' + (o === x.owner ? ' selected' : '') + '>' + esc(o) + '</option>').join('') + '</select></label>' + recField('defense', x, 'notes', 'Notes', 'area') +
-        '</div><div class="row" style="margin-top:8px"><button class="btn ghost" style="color:var(--red)" data-action="recDel" data-kind="defense" data-row="' + x.row + '">' + ic('delete') + ' Delete</button></div>' : '') + '</div>' +
-      recTools('defense', x) + '</div>';
-  }).join('');
-  const form = recAdd('defense', 'Add item', '<label class="fl wide">Item<input type="text" name="item" required placeholder="e.g. Print 4 copies of the manuscript"></label>' +
-    '<label class="fl">Owner<select name="owner">' + owners.map(o => '<option' + (o === S.user ? ' selected' : '') + '>' + esc(o) + '</option>').join('') + '</select></label>');
-  return '<div class="stats" style="grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:14px">' +
-      '<div class="stat hot"><div class="k">Final defense</div><div class="v" style="font-size:22px">' + (dd ? (n > 0 ? n + ' days left' : n === 0 ? 'Today' : 'Done ' + ic('school') + '') : 'Set the date') + '</div>' +
-        '<input type="date" data-change="setting" data-field="defenseDate" value="' + esc(dd || '') + '" aria-label="Final defense date"></div>' +
-      '<div class="stat"><div class="k">Checklist</div><div class="v">' + done + '<span class="muted" style="font-size:16px"> / ' + items.length + '</span></div>' +
-        '<div class="bar" style="margin:8px 0 0"><i style="width:' + pct(done, items.length) + '%"></i></div></div></div>' +
-    form + (rows || '<div class="empty">No checklist items yet.</div>');
+  S.defenseView = { items, owners: TEAM.map(t => t.tab).concat(['Team']), currentUser: S.user,
+    expandedRows: Object.fromEntries(items.map(x => [x.row, !!S.open['defense_' + x.row]])),
+    addOpen: S.addRec === 'defense', defenseDate: dd || '', daysLeft: n,
+    done, percent: pct(done, items.length) };
+  return '<div id="defenseScreen"></div>';
 }
 
 function vLinks() {
   const d = S.data;
-  const card = (url, title, sub, icon) => '<a class="lnk" href="' + esc(url) + '" target="_blank" rel="noopener"><div class="ic">' + ICON[icon] + '</div><div style="min-width:0"><b>' + esc(title) + '</b><span>' + esc(sub) + '</span></div></a>';
-  return '<div class="links">' +
-    card(d.sheetUrl, 'Tracker Google Sheet', 'Same data as this website', 'sheet') +
-    (d.photoFolderUrl ? card(d.photoFolderUrl, 'DA RCPC Sample Photos', 'Every sample photo, named by label', 'folder') : '') +
-    (d.receiptFolderUrl ? card(d.receiptFolderUrl, 'Expense receipts', 'Receipt photos from the Expenses page', 'folder') : '') +
-    (d.exportFolderUrl ? card(d.exportFolderUrl, 'RCPC Validated Local Set', 'Validated photos sorted into class folders', 'folder') : '') +
-    (d.backupFolderUrl ? card(d.backupFolderUrl, 'Weekly backups', 'Dated copies of the tracker sheet', 'folder') : '') +
-    d.links.map(l => card(l.url, l.label, /drive\.google/.test(l.url) ? 'Google Drive folder' : 'Thesis Google Doc', /drive\.google/.test(l.url) ? 'folder' : 'doc')).join('') +
-    '</div><div class="section"><h2>Team</h2><div class="links">' +
-    d.members.map(m => card('mailto:' + m.email, m.name, m.role + ' · ' + m.email, 'mail')).join('') + '</div></div>';
+  const card = (url, title, subtitle, icon) => ({ url, title, subtitle, icon });
+  const resources = [card(d.sheetUrl, 'Tracker Google Sheet', 'Same data as this website', 'table_chart')];
+  if (d.photoFolderUrl) resources.push(card(d.photoFolderUrl, 'DA RCPC Sample Photos', 'Every sample photo, named by label', 'folder'));
+  if (d.receiptFolderUrl) resources.push(card(d.receiptFolderUrl, 'Expense receipts', 'Receipt photos from the Expenses page', 'folder'));
+  if (d.exportFolderUrl) resources.push(card(d.exportFolderUrl, 'RCPC Validated Local Set', 'Validated photos sorted into class folders', 'folder'));
+  if (d.backupFolderUrl) resources.push(card(d.backupFolderUrl, 'Weekly backups', 'Dated copies of the tracker sheet', 'folder'));
+  d.links.forEach(l => resources.push(card(l.url, l.label, /drive\.google/.test(l.url) ? 'Google Drive folder' : 'Thesis Google Doc',
+    /drive\.google/.test(l.url) ? 'folder' : 'description')));
+  S.linksView = { resources, people: d.members.map(m => card('mailto:' + m.email, m.name, m.role + ' · ' + m.email, 'mail')) };
+  return '<div id="linksScreen"></div>';
 }
 
 /* =========================================================
