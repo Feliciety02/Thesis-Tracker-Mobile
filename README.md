@@ -108,6 +108,12 @@ Use a test account and test samples on a physical Android phone.
 | Android evidence | [screenshots](docs/screenshots/banana-thesis-tracker-v1.0.20/README.md) | Original phone captures and hashes |
 | Checks | [tests/](tests/) · [scripts/](scripts/) | CRUD, Gallery recovery, and browser smoke checks |
 
+### Frontend architecture and Vue migration
+
+The web app is served as static files, and Capacitor packages those same files for Android. `index.html` still owns authentication, the Apps Script API, the ordered offline outbox, IndexedDB photo storage, camera actions, and the remaining screens. Vue 3 currently renders the Home Team and Milestones sections, all five More screens, the complete Panel screen, and the Tasks header, filters, and add form. Their components are in [src/](src/), with shared record controls in [src/record-vue.js](src/record-vue.js). The legacy code passes plain view data into Vue and unmounts each view before replacing the screen. Existing delegated actions continue to handle navigation and saving.
+
+Run `npm run build:web` after changing Vue source. This updates the checked-in `vue-islands.js` used by GitHub Pages. `npm run build:native` builds the same Vue source into `dist/` for Capacitor. The Vue bundle is local and listed in the service worker shell, so these screens remain available offline. After web interface changes, bump the service worker version and run `npm test`, `npm run test:touch`, and `npm run test:offline` before release. Continue migrating one bounded screen at a time; keep sync and photo persistence in the existing code until a separate migration can verify them on a physical Android device.
+
 ## Setup and field guide
 
 **Team:** Fe Anne Malasarte (Team Leader), Rho Alphone Jornadal (ML Lead), Charisse Priego (Documentation Lead).
