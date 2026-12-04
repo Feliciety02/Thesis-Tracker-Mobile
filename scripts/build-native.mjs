@@ -1,6 +1,7 @@
 import { cp, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { build } from 'esbuild';
+import { buildVueIslands } from './build-vue-islands.mjs';
 
 const root = process.cwd();
 const out = join(root, 'dist');
@@ -9,6 +10,7 @@ for (const file of ['config.js', 'manifest.webmanifest', 'sw.js']) {
   await cp(join(root, file), join(out, file));
 }
 await cp(join(root, 'icons'), join(out, 'icons'), { recursive: true });
+await buildVueIslands(join(out, 'vue-islands.js'));
 
 const html = await readFile(join(root, 'index.html'), 'utf8');
 const marker = '<script>';

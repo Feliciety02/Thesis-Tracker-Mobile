@@ -3,11 +3,16 @@
   "version": "1.0.30",
   "private": true,
   "scripts": {
+    "build:web": "node scripts/build-vue-islands.mjs",
     "build:native": "node scripts/build-native.mjs",
     "sync:native": "npm run build:native && cap sync",
     "release:default": "node scripts/set-default-android-release.mjs",
     "test": "node --test tests/*.test.mjs",
+    "pretest:browser": "npm run build:web",
     "test:browser": "node scripts/smoke-crud-browser.mjs",
+    "pretest:offline": "npm run build:web",
+    "test:offline": "node scripts/smoke-vue-offline.mjs",
+    "pretest:touch": "npm run build:web",
     "test:touch": "node scripts/smoke-touch-browser.mjs",
     "test:photo-queue": "node --test tests/photo-queue.test.mjs"
   },
@@ -15,7 +20,8 @@
     "@capacitor/app": "^8.0.0",
     "@capacitor/camera": "^8.2.6",
     "@capacitor/core": "^8.6.0",
-    "@capacitor/filesystem": "^8.0.0"
+    "@capacitor/filesystem": "^8.0.0",
+    "vue": "^3.5.47"
   },
   "devDependencies": {
     "@capacitor/android": "^8.6.0",
