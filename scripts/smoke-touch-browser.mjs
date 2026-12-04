@@ -11,6 +11,7 @@ const errors = [];
 
 try {
   writeFileSync(join(folder, 'index.html'), readFileSync(join(root, 'index.html')));
+  writeFileSync(join(folder, 'vue-islands.js'), readFileSync(join(root, 'vue-islands.js')));
   writeFileSync(join(folder, 'config.js'), "window.TRACKER_API_URL = '';\n");
   const options = process.platform === 'win32' && (
     existsSync('C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe') ||
@@ -24,13 +25,51 @@ try {
       serviceWorkers: 'block',
     });
     const page = await context.newPage();
-    page.on('pageerror', error => errors.push(error.message));
+    page.on('pageerror', error => errors.push(error.stack || error.message));
     await page.route('https://fonts.googleapis.com/**', route => route.abort());
     await page.goto(pathToFileURL(join(folder, 'index.html')).href, { waitUntil: 'domcontentloaded' });
     await page.evaluate(() => {
       document.getElementById('install').hidden = true;
       S.data = Demo.getData(); signIn('Fe Anne'); S.view = 'supplies'; render();
     });
+    await page.evaluate(() => { S.view = 'overview'; render(); });
+    assert.equal(await page.locator('#overviewTeam .tm').count(), 3);
+    assert.equal(await page.locator('#overviewMilestones .ms').count(), 4);
+    await page.locator('details[data-fold="team"] summary').tap();
+    await page.locator('#overviewTeam .tm').first().tap();
+    assert.equal(await page.evaluate(() => S.view), 'tasks');
+    await page.evaluate(() => { S.view = 'more'; S.more = 'links'; render(); });
+    assert.equal(await page.locator('#linksScreen .section .lnk').count(), 3);
+    assert.ok(await page.locator('#linksScreen .links').first().locator('.lnk').count() >= 1);
+    await page.evaluate(() => { S.view = 'more'; S.more = 'defense'; render(); });
+    await page.locator('#defenseScreen [data-action="addRec"]').tap();
+    await page.locator('#defenseScreen form.recform [name="item"]').fill('Touch smoke defense item');
+    await page.locator('#defenseScreen form.recform button[type="submit"]').tap();
+    await page.waitForFunction(() => S.data.records.defense.some(item => item.item === 'Touch smoke defense item'));
+    const defenseRow = page.locator('#defenseScreen .drow').filter({ hasText: 'Touch smoke defense item' });
+    await defenseRow.locator('[data-action="toggleCard"]').tap();
+    await defenseRow.locator('[data-field="notes"]').fill('Unfinished defense notes');
+    await page.evaluate(() => render());
+    assert.equal(await defenseRow.locator('[data-field="notes"]').inputValue(), 'Unfinished defense notes');
+    await defenseRow.locator('[data-field="item"]').fill('Touch smoke defense edited');
+    await defenseRow.locator('[data-field="item"]').blur();
+    await page.waitForFunction(() => S.data.records.defense.some(item => item.item === 'Touch smoke defense edited'));
+    await page.locator('#defenseScreen .drow').filter({ hasText: 'Touch smoke defense edited' }).locator('[data-field="done"]').check();
+    await page.waitForFunction(() => S.data.records.defense.some(item => item.item === 'Touch smoke defense edited' && item.done));
+    await page.evaluate(() => { S.view = 'more'; S.more = 'training'; render(); });
+    await page.locator('#trainingScreen [data-action="addRec"]').tap();
+    await page.locator('#trainingScreen form.recform [name="model"]').fill('Touch Smoke Model');
+    await page.locator('#trainingScreen form.recform [name="run"]').fill('Touch smoke run');
+    await page.locator('#trainingScreen form.recform [name="f1"]').fill('80');
+    await page.locator('#trainingScreen form.recform button[type="submit"]').tap();
+    await page.waitForFunction(() => S.data.records.training.some(item => item.model === 'Touch Smoke Model'));
+    assert.ok((await page.locator('#trainingScreen .bestcards').innerText()).includes('Touch Smoke Model'));
+    const trainingCard = page.locator('#trainingScreen .sc').filter({ hasText: 'Touch Smoke Model' });
+    await trainingCard.locator('[data-action="toggleCard"]').tap();
+    await trainingCard.locator('[data-field="f1"]').fill('82');
+    await trainingCard.locator('[data-field="f1"]').blur();
+    await page.waitForFunction(() => S.data.records.training.some(item => item.model === 'Touch Smoke Model' && +item.f1 === 82));
+    await page.evaluate(() => { S.view = 'supplies'; render(); });
 
     await page.locator('[data-action="fabAdd"][data-v="exp"]').tap();
     await page.locator('#addSupply [name="item"]').fill('Touch smoke expense');
@@ -65,6 +104,12 @@ try {
     await status.tap();
     await status.selectOption('In Progress');
     assert.equal(await page.locator('#taskList select.status').first().inputValue(), 'In Progress');
+    await page.locator('#tasksHeader [data-action="member"][data-v="All"]').tap();
+    await page.locator('#tasksHeader #q').fill('Touch smoke task');
+    assert.equal(await page.locator('#taskList .task').count(), 1);
+    await page.locator('#tasksHeader #qClear').tap();
+    assert.equal(await page.locator('#tasksHeader #q').inputValue(), '');
+    assert.ok(await page.locator('#taskList .task').count() > 1);
 
     await page.evaluate(() => { S.view = 'more'; S.more = 'sources'; render(); });
     await page.locator('[data-action="addRec"][data-v="sources"]').tap();
@@ -73,6 +118,61 @@ try {
     assert.equal(await page.locator('form.recform[data-kind="sources"] [name="name"]').inputValue(), 'Touch smoke source');
     await page.locator('form.recform[data-kind="sources"] button[type="submit"]').tap();
     await page.waitForFunction(() => S.data.records.sources.some(source => source.name === 'Touch smoke source'));
+    const sourceCard = page.locator('#sourcesScreen .sc').filter({ hasText: 'Touch smoke source' });
+    await sourceCard.locator('[data-action="toggleCard"]').tap();
+    await sourceCard.locator('[data-field="notes"]').fill('Unfinished source notes');
+    await page.evaluate(() => render());
+    assert.equal(await sourceCard.locator('[data-field="notes"]').inputValue(), 'Unfinished source notes');
+    await sourceCard.locator('[data-field="cordana"]').fill('12');
+    await sourceCard.locator('[data-field="cordana"]').blur();
+    await page.waitForFunction(() => S.data.records.sources.some(source => source.name === 'Touch smoke source' && +source.cordana === 12));
+    assert.ok((await page.locator('#sourcesScreen .srctable').innerText()).includes('12'));
+    await sourceCard.locator('[data-field="cordana"]').fill('0');
+    await sourceCard.locator('[data-field="cordana"]').blur();
+    await page.waitForFunction(() => S.data.records.sources.some(source => source.name === 'Touch smoke source' && source.cordana === 0));
+    assert.equal(await sourceCard.locator('[data-field="cordana"]').inputValue(), '0');
+
+    await page.evaluate(() => { S.view = 'more'; S.more = 'consults'; render(); });
+    await page.locator('#consultationsScreen [data-action="addRec"]').tap();
+    await page.locator('#consultationsScreen form.recform [name="topic"]').fill('Touch smoke consultation');
+    await page.locator('#consultationsScreen form.recform [name="feedback"]').fill('Review chapter 3');
+    await page.locator('#consultationsScreen form.recform button[type="submit"]').tap();
+    await page.waitForFunction(() => S.data.records.consults.some(item => item.topic === 'Touch smoke consultation'));
+    const consultation = page.locator('#consultationsScreen .sc').filter({ hasText: 'Touch smoke consultation' });
+    await consultation.locator('[data-action="recSet"]').tap();
+    await page.waitForFunction(() => S.data.records.consults.some(item => item.topic === 'Touch smoke consultation' && item.status === 'Done'));
+    await consultation.locator('[data-field="signed"]').check();
+    await page.waitForFunction(() => S.data.records.consults.some(item => item.topic === 'Touch smoke consultation' && item.signed));
+
+    await page.evaluate(() => { S.view = 'revisions'; S.panelTab = 'rev'; S.revStatus = 'All'; render(); });
+    assert.ok(await page.locator('#revisionList .ritem').count() > 0);
+    const firstRevision = page.locator('#revisionList .ritem.NC').first();
+    const revisionRow = +(await firstRevision.locator('[data-action="rev"]').first().getAttribute('data-row'));
+    await firstRevision.locator('[data-action="rev"][data-v="C"]').tap();
+    await page.waitForFunction(row => S.data.revisions.some(item => item.row === row && item.status === 'C'), revisionRow);
+    const compliedRevision = page.locator('#revisionList .ritem').filter({ has: page.locator(`[data-action="rev"][data-row="${revisionRow}"]`) });
+    await compliedRevision.locator('[data-field="page"]').fill('12');
+    await compliedRevision.locator('[data-field="page"]').blur();
+    await page.waitForFunction(row => S.data.revisions.some(item => item.row === row && item.page === '12'), revisionRow);
+    await compliedRevision.locator('[data-field="signed"]').check();
+    await page.waitForFunction(row => S.data.revisions.some(item => item.row === row && item.signed), revisionRow);
+    await page.locator('#revisionList [data-action="revSelecting"]').first().tap();
+    await compliedRevision.locator('.pick').check();
+    assert.equal(await page.locator('#revisionList .bulk b').innerText(), '1 selected');
+    await page.locator('#revisionList [data-action="revBulk"][data-v="NC"]').tap();
+    await page.waitForFunction(row => S.data.revisions.some(item => item.row === row && item.status === 'NC'), revisionRow);
+    await page.locator('#panelScreen [data-action="panelTab"][data-v="ng"]').tap();
+    await page.evaluate(() => { S.ngFilter = 'All'; render(); });
+    assert.ok(await page.locator('#ngChecklist .drow').count() > 0);
+    const ngRow = page.locator('#ngChecklist .drow').first();
+    await ngRow.locator('[data-action="toggleCard"]').tap();
+    await ngRow.locator('[data-field="notes"]').fill('Unfinished NG note');
+    await page.evaluate(() => render());
+    assert.equal(await ngRow.locator('[data-field="notes"]').inputValue(), 'Unfinished NG note');
+    await ngRow.locator('[data-field="done"]').check();
+    await page.waitForFunction(() => S.data.records.ng.some(item => item.done));
+    await page.locator('#ngChecklist [data-action="ngFilter"][data-v="Todo"]').tap();
+    assert.ok(await page.locator('#ngChecklist .drow').count() < (await page.evaluate(() => S.data.records.ng.length)));
 
     await page.evaluate(() => {
       const yesterday = addDays(localDay(), -1);

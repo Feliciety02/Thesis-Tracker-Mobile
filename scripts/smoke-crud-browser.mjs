@@ -122,6 +122,7 @@ const testScript = `<script>
 try {
   const html = readFileSync(join(root, 'index.html'), 'utf8');
   writeFileSync(join(folder, 'index.html'), html.replace('</body>', testScript + '\n</body>'));
+  writeFileSync(join(folder, 'vue-islands.js'), readFileSync(join(root, 'vue-islands.js')));
   writeFileSync(join(folder, 'config.js'), "window.TRACKER_API_URL = '';\n");
   const result = spawnSync(edge, [
     '--headless', '--disable-gpu', '--no-first-run', '--disable-background-networking',
